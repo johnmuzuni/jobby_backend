@@ -1,0 +1,257 @@
+{% extends 'base.html' %}
+{% block title %}Sales Reports — Admin{% endblock %}
+{% block extra_css %}
+<style>
+  .stat-card{border-radius:14px;padding:24px;color:#fff;position:relative;overflow:hidden;}
+  .stat-card::after{content:'';position:absolute;right:-20px;top:-20px;width:100px;height:100px;border-radius:50%;background:rgba(255,255,255,.1);}
+  .stat-card .val{font-family:'Montserrat',sans-serif;font-weight:900;font-size:1.8rem;line-height:1;}
+  .stat-card .lbl{font-size:.8rem;opacity:.85;margin-top:4px;}
+  .chart-card{background:#fff;border-radius:14px;box-shadow:var(--shadow);border:1.5px solid var(--border);padding:20px;}
+  .chart-card h6{font-family:'Montserrat',sans-serif;font-weight:800;font-size:.9rem;color:var(--dark);margin-bottom:16px;}
+  .period-btn{border:2px solid var(--border);background:#fff;color:var(--muted);font-weight:600;font-size:.85rem;padding:8px 20px;border-radius:8px;cursor:pointer;transition:.2s;}
+  .period-btn.active,.period-btn:hover{background:var(--primary);border-color:var(--primary);color:#fff;}
+  .stock-bar{height:8px;border-radius:4px;transition:width .6s;}
+  .report-header{background:linear-gradient(135deg,var(--dark) 0%,var(--primary) 100%);padding:28px 0;}
+  @media print{.no-print{display:none!important;}.print-only{display:block!important;}}
+  .print-only{display:none;}
+</style>
+{% endblock %}
+{% block content %}
+<div class="report-header no-print">
+  <div class="container d-flex justify-content-between align-items-center flex-wrap gap-3">
+    <div>
+      <h1 style="font-family:'Montserrat',sans-serif;font-weight:900;color:#fff;font-size:1.6rem;margin:0;"><i class="fas fa-chart-bar me-2" style="color:var(--accent);"></i>Sales Reports</h1>
+      <p style="color:rgba(255,255,255,.65);margin:4px 0 0;font-size:.875rem;">Track revenue, orders, and inventory</p>
+    </div>
+    <div class="d-flex gap-2 flex-wrap align-items-center">
+      <a href="{{ url_for('admin') }}" class="btn btn-outline-light btn-sm"><i class="fas fa-arrow-left me-1"></i>Dashboard</a>
+      <button onclick="window.print()" class="btn btn-sm" style="background:var(--accent);color:var(--dark);font-weight:700;"><i class="fas fa-print me-1"></i>Print Report</button>
+    </div>
+  </div>
+</div>
+
+<div class="container py-4">
+  <!-- PERIOD SELECTOR -->
+  <div class="d-flex gap-2 mb-4 no-print">
+    <button class="period-btn {% if period=='weekly' %}active{% endif %}" onclick="setPeriod('weekly')"><i class="fas fa-calendar-week me-1"></i>Weekly</button>
+    <button class="period-btn {% if period=='monthly' %}active{% endif %}" onclick="setPeriod('monthly')"><i class="fas fa-calendar-alt me-1"></i>Monthly</button>
+    <button class="period-btn {% if period=='annual' %}active{% endif %}" onclick="setPeriod('annual')"><i class="fas fa-calendar me-1"></i>Annual</button>
+    <span id="loadingSpinner" style="display:none;color:var(--muted);font-size:.875rem;align-self:center;"><i class="fas fa-spinner fa-spin me-1"></i>Loading…</span>
+  </div>
+
+  <!-- SUMMARY STATS -->
+  <div class="row g-3 mb-4" id="summaryCards">
+    <div class="col-6 col-md-3"><div class="stat-card" style="background:linear-gradient(135deg,#1565C0,#1976D2);"><div class="val" id="statOrders">—</div><div class="lbl"><i class="fas fa-shopping-bag me-1"></i>Total Orders</div></div></div>
+    <div class="col-6 col-md-3"><div class="stat-card" style="background:linear-gradient(135deg,#2E7D32,#388E3C);"><div class="val" id="statRevenue" style="font-size:1.3rem;">—</div><div class="lbl"><i class="fas fa-money-bill me-1"></i>Total Revenue</div></div></div>
+    <div class="col-6 col-md-3"><div class="stat-card" style="background:linear-gradient(135deg,#E65100,#F57C00);"><div class="val" id="statPaid" style="font-size:1.3rem;">—</div><div class="lbl"><i class="fas fa-check-circle me-1"></i>Paid Revenue</div></div></div>
+    <div class="col-6 col-md-3"><div class="stat-card" style="background:linear-gradient(135deg,#6A1B9A,#7B1FA2);"><div class="val" id="statAvg" style="font-size:1.3rem;">—</div><div class="lbl"><i class="fas fa-chart-line me-1"></i>Avg Order Value</div></div></div>
+  </div>
+
+  <!-- MAIN CHARTS ROW -->
+  <div class="row g-4 mb-4">
+    <!-- Revenue Chart -->
+    <div class="col-lg-8">
+      <div class="chart-card">
+        <h6><i class="fas fa-chart-area me-2" style="color:var(--primary);"></i>Revenue Over Time (UGX)</h6>
+        <canvas id="revenueChart" height="90"></canvas>
+      </div>
+    </div>
+    <!-- Order Count Chart -->
+    <div class="col-lg-4">
+      <div class="chart-card">
+        <h6><i class="fas fa-chart-pie me-2" style="color:var(--accent);"></i>Order Status Split</h6>
+        <canvas id="statusChart" height="180"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-4 mb-4">
+    <!-- Top Products -->
+    <div class="col-lg-6">
+      <div class="chart-card">
+        <h6><i class="fas fa-trophy me-2" style="color:#E65100;"></i>Top Selling Products (by quantity)</h6>
+        <canvas id="topProductsChart" height="160"></canvas>
+      </div>
+    </div>
+    <!-- Payment Methods -->
+    <div class="col-lg-6">
+      <div class="chart-card">
+        <h6><i class="fas fa-credit-card me-2" style="color:#2E7D32;"></i>Payment Methods</h6>
+        <canvas id="paymentChart" height="160"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Orders Trend -->
+  <div class="row g-4 mb-4">
+    <div class="col-12">
+      <div class="chart-card">
+        <h6><i class="fas fa-chart-bar me-2" style="color:var(--primary);"></i>Number of Orders Over Time</h6>
+        <canvas id="ordersChart" height="60"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- STOCK LEVELS TABLE -->
+  <div class="chart-card mb-4">
+    <h6><i class="fas fa-boxes me-2" style="color:#6A1B9A;"></i>Current Stock Levels</h6>
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0" id="stockTable">
+        <thead><tr><th>Product</th><th style="width:200px;">Stock Level</th><th class="text-center">Qty</th><th class="text-center">Status</th></tr></thead>
+        <tbody id="stockBody"><tr><td colspan="4" class="text-center py-3 text-muted"><i class="fas fa-spinner fa-spin me-2"></i>Loading…</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- TOP PRODUCTS TABLE -->
+  <div class="chart-card">
+    <h6><i class="fas fa-list me-2" style="color:var(--primary);"></i>Top Products Detail</h6>
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0">
+        <thead><tr><th>#</th><th>Product</th><th class="text-center">Units Sold</th><th class="text-end">Revenue (UGX)</th></tr></thead>
+        <tbody id="topProductsTable"><tr><td colspan="4" class="text-center py-3 text-muted"><i class="fas fa-spinner fa-spin me-2"></i>Loading…</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+let currentPeriod = '{{ period }}';
+let charts = {};
+
+const COLORS = {
+  blue:   '#1565C0', blueAlpha: 'rgba(21,101,192,.15)',
+  gold:   '#FFC107', orange: '#E65100',
+  green:  '#2E7D32', purple: '#6A1B9A',
+  red:    '#C62828', teal: '#00695C',
+};
+const PALETTE = [COLORS.blue, COLORS.gold, COLORS.orange, COLORS.green, COLORS.purple, COLORS.red, COLORS.teal, '#37474F'];
+
+function fmt(n){ return 'UGX ' + Number(n).toLocaleString(); }
+
+function setPeriod(p){
+  currentPeriod = p;
+  document.querySelectorAll('.period-btn').forEach(b => b.classList.toggle('active', b.textContent.toLowerCase().includes(p)));
+  loadData();
+}
+
+function destroyChart(id){ if(charts[id]){ charts[id].destroy(); delete charts[id]; } }
+
+function loadData(){
+  document.getElementById('loadingSpinner').style.display = 'inline';
+  fetch(`/admin/reports/data?period=${currentPeriod}`)
+    .then(r => r.json())
+    .then(d => {
+      renderSummary(d.summary);
+      renderRevenueChart(d.labels, d.sales);
+      renderOrdersChart(d.labels, d.order_counts);
+      renderStatusChart(d.status_split);
+      renderTopProductsChart(d.top_products);
+      renderPaymentChart(d.payment_split);
+      renderStockTable(d.stock);
+      renderTopProductsTable(d.top_products);
+      document.getElementById('loadingSpinner').style.display = 'none';
+    })
+    .catch(e => { console.error(e); document.getElementById('loadingSpinner').style.display = 'none'; });
+}
+
+function renderSummary(s){
+  document.getElementById('statOrders').textContent  = s.total_orders.toLocaleString();
+  document.getElementById('statRevenue').textContent = fmt(s.total_revenue);
+  document.getElementById('statPaid').textContent    = fmt(s.paid_revenue);
+  document.getElementById('statAvg').textContent     = fmt(s.avg_order);
+}
+
+function renderRevenueChart(labels, sales){
+  destroyChart('revenue');
+  // Show fewer labels if monthly (every 5th)
+  const displayLabels = labels.map((l,i) => (labels.length > 14 && i % 5 !== 0) ? '' : l);
+  charts.revenue = new Chart(document.getElementById('revenueChart'), {
+    type: 'line',
+    data: { labels: displayLabels, datasets: [{
+      label: 'Revenue (UGX)', data: sales,
+      borderColor: COLORS.blue, backgroundColor: COLORS.blueAlpha,
+      borderWidth: 2.5, fill: true, tension: 0.4, pointRadius: 3, pointBackgroundColor: COLORS.blue,
+    }]},
+    options: { responsive: true, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => fmt(c.parsed.y) }}},
+      scales: { y: { ticks: { callback: v => 'UGX '+(v/1000000>=1?(v/1000000).toFixed(1)+'M':v/1000>=1?(v/1000).toFixed(0)+'K':v) }}}
+    }
+  });
+}
+
+function renderOrdersChart(labels, counts){
+  destroyChart('orders');
+  const displayLabels = labels.map((l,i) => (labels.length > 14 && i % 5 !== 0) ? '' : l);
+  charts.orders = new Chart(document.getElementById('ordersChart'), {
+    type: 'bar',
+    data: { labels: displayLabels, datasets: [{
+      label: 'Orders', data: counts,
+      backgroundColor: COLORS.blueAlpha, borderColor: COLORS.blue, borderWidth: 2, borderRadius: 6,
+    }]},
+    options: { responsive: true, plugins: { legend: { display: false }},
+      scales: { y: { ticks: { stepSize: 1 }, beginAtZero: true }}
+    }
+  });
+}
+
+function renderStatusChart(data){
+  destroyChart('status');
+  if(!data.length){ return; }
+  charts.status = new Chart(document.getElementById('statusChart'), {
+    type: 'doughnut',
+    data: { labels: data.map(d=>d.status), datasets: [{ data: data.map(d=>d.count), backgroundColor: PALETTE, borderWidth: 2 }]},
+    options: { responsive: true, plugins: { legend: { position: 'bottom', labels: { font: { size: 11 }}}}}
+  });
+}
+
+function renderTopProductsChart(data){
+  destroyChart('topProducts');
+  if(!data.length){ return; }
+  charts.topProducts = new Chart(document.getElementById('topProductsChart'), {
+    type: 'bar',
+    data: { labels: data.map(d=>d.name.length>18?d.name.slice(0,16)+'…':d.name),
+      datasets: [{ label: 'Units Sold', data: data.map(d=>d.qty), backgroundColor: PALETTE, borderRadius: 6 }]},
+    options: { indexAxis: 'y', responsive: true, plugins: { legend: { display: false }},
+      scales: { x: { beginAtZero: true, ticks: { stepSize: 1 }}}
+    }
+  });
+}
+
+function renderPaymentChart(data){
+  destroyChart('payment');
+  if(!data.length){ return; }
+  charts.payment = new Chart(document.getElementById('paymentChart'), {
+    type: 'pie',
+    data: { labels: data.map(d=>d.method), datasets: [{ data: data.map(d=>d.count), backgroundColor: [COLORS.blue, COLORS.gold, COLORS.green, COLORS.orange], borderWidth: 2 }]},
+    options: { responsive: true, plugins: { legend: { position: 'bottom', labels: { font: { size: 11 }}}}}
+  });
+}
+
+function renderStockTable(stock){
+  const max = Math.max(...stock.map(s => s.stock), 1);
+  document.getElementById('stockBody').innerHTML = stock.map(s => `
+    <tr>
+      <td style="font-weight:600;font-size:.875rem;">${s.name}</td>
+      <td>
+        <div style="background:#EEF2FF;border-radius:4px;overflow:hidden;height:8px;">
+          <div class="stock-bar" style="width:${Math.round((s.stock/max)*100)}%;background:${s.out?'#C62828':s.low?'#E65100':COLORS.blue};"></div>
+        </div>
+      </td>
+      <td class="text-center"><strong>${s.stock}</strong></td>
+      <td class="text-center"><span class="badge ${s.out?'bg-danger':s.low?'bg-warning text-dark':'bg-success'}">${s.out?'Out of Stock':s.low?'Low Stock':'In Stock'}</span></td>
+    </tr>`).join('');
+}
+
+function renderTopProductsTable(data){
+  document.getElementById('topProductsTable').innerHTML = data.length
+    ? data.map((p,i) => `<tr><td><strong>${i+1}</strong></td><td>${p.name}</td><td class="text-center"><span class="badge bg-primary rounded-pill">${p.qty}</span></td><td class="text-end" style="font-weight:700;color:var(--primary);">${fmt(p.revenue)}</td></tr>`).join('')
+    : '<tr><td colspan="4" class="text-center text-muted py-3">No sales data for this period.</td></tr>';
+}
+
+// Load on page init
+loadData();
+</script>
+{% endblock %}

@@ -1,0 +1,126 @@
+{% extends 'base.html' %}
+{% block title %}Checkout — Jobby Unique Store{% endblock %}
+{% block content %}
+<div class="page-hero"><div class="container"><h1><i class="fas fa-lock me-3"></i>Checkout</h1></div></div>
+<div class="container py-5">
+  <div class="row g-4">
+    <div class="col-lg-7">
+      <form method="POST" id="checkoutForm">
+        <!-- Delivery Info -->
+        <div class="card mb-4">
+          <div class="card-header"><i class="fas fa-map-marker-alt me-2"></i>Delivery Information</div>
+          <div class="card-body">
+            <div class="mb-3">
+              <label class="form-label">Full Address <span class="text-danger">*</span></label>
+              <input class="form-control" name="delivery_address" required placeholder="e.g. Plot 12, Kampala Road">
+            </div>
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label class="form-label">Area / Zone</label>
+                <input class="form-control" name="delivery_area" placeholder="e.g. Ntinda, Bukoto">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Landmark</label>
+                <input class="form-control" name="delivery_landmark" placeholder="Near what building?">
+              </div>
+            </div>
+            <div class="mt-3">
+              <label class="form-label"><i class="fas fa-location-crosshairs me-2"></i>Pin Your Location (optional)</label>
+              <button type="button" class="btn btn-outline-secondary btn-sm" onclick="getLocation()"><i class="fas fa-crosshairs me-1"></i>Use My GPS Location</button>
+              <input type="hidden" name="delivery_lat" id="lat">
+              <input type="hidden" name="delivery_lng" id="lng">
+              <small id="gpsStatus" class="d-block text-muted mt-1"></small>
+            </div>
+          </div>
+        </div>
+        <!-- Contact -->
+        <div class="card mb-4">
+          <div class="card-header"><i class="fas fa-phone me-2"></i>Contact</div>
+          <div class="card-body">
+            <label class="form-label">Phone Number for Delivery</label>
+            <div class="input-group">
+              <span class="input-group-text">+256</span>
+              <input class="form-control" name="phone_number" placeholder="701234567" value="{{ current_user.phone or '' }}">
+            </div>
+          </div>
+        </div>
+        <!-- Payment -->
+        <div class="card mb-4">
+          <div class="card-header"><i class="fas fa-credit-card me-2"></i>Payment Method</div>
+          <div class="card-body">
+            <div class="row g-3">
+              <div class="col-md-4">
+                <label class="pay-option" style="display:block;padding:14px;border:2px solid var(--border);border-radius:10px;cursor:pointer;text-align:center;transition:.2s;">
+                  <input type="radio" name="payment_method" value="Cash on Delivery" checked style="display:none;">
+                  <i class="fas fa-money-bill-wave fa-2x mb-2" style="color:#4CAF50;"></i>
+                  <div style="font-weight:600;font-size:.875rem;">Cash on Delivery</div>
+                </label>
+              </div>
+              <div class="col-md-4">
+                <label class="pay-option" style="display:block;padding:14px;border:2px solid var(--border);border-radius:10px;cursor:pointer;text-align:center;transition:.2s;">
+                  <input type="radio" name="payment_method" value="Mobile Money" style="display:none;">
+                  <i class="fas fa-mobile-alt fa-2x mb-2" style="color:#FFB300;"></i>
+                  <div style="font-weight:600;font-size:.875rem;">Mobile Money</div>
+                  <div style="font-size:.7rem;color:var(--muted);">MTN / Airtel</div>
+                </label>
+              </div>
+              <div class="col-md-4">
+                <label class="pay-option" style="display:block;padding:14px;border:2px solid var(--border);border-radius:10px;cursor:pointer;text-align:center;transition:.2s;">
+                  <input type="radio" name="payment_method" value="Card" style="display:none;">
+                  <i class="fas fa-credit-card fa-2x mb-2" style="color:#1565C0;"></i>
+                  <div style="font-weight:600;font-size:.875rem;">Card Payment</div>
+                  <div style="font-size:.7rem;color:var(--muted);">Visa / Mastercard</div>
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary w-100 py-3" style="font-size:1.1rem;"><i class="fas fa-check-circle me-2"></i>Place Order</button>
+      </form>
+    </div>
+    <!-- Order Summary -->
+    <div class="col-lg-5">
+      <div class="card">
+        <div class="card-header">Order Summary</div>
+        <div class="card-body p-0">
+          {% for item in cart_items %}
+          <div class="d-flex align-items-center gap-3 p-3 border-bottom">
+            {% if item.product.images %}<img src="{{ item.product.images[0] }}" style="width:48px;height:48px;object-fit:cover;border-radius:8px;">{% endif %}
+            <div class="flex-fill"><div style="font-size:.875rem;font-weight:600;">{{ item.product.name }}</div><div style="font-size:.75rem;color:var(--muted);">x{{ item.quantity }}</div></div>
+            <div style="font-weight:700;color:var(--primary);font-size:.9rem;">UGX {{ "{:,}".format(to_ugx(item.product.price * item.quantity)) }}</div>
+          </div>
+          {% endfor %}
+          <div class="p-3">
+            <div class="d-flex justify-content-between mb-2"><span>Subtotal</span><span>UGX {{ "{:,}".format(to_ugx(total)) }}</span></div>
+            <div class="d-flex justify-content-between mb-2"><span>Delivery</span><span class="text-success">Free</span></div>
+            <div class="divider"></div>
+            <div class="d-flex justify-content-between"><strong style="font-family:'Syne',sans-serif;">Total</strong><strong style="color:var(--primary);font-family:'Syne',sans-serif;font-size:1.1rem;">UGX {{ "{:,}".format(to_ugx(total)) }}</strong></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+function getLocation(){
+  if(!navigator.geolocation){document.getElementById('gpsStatus').textContent='GPS not supported.';return;}
+  document.getElementById('gpsStatus').textContent='Getting location…';
+  navigator.geolocation.getCurrentPosition(pos=>{
+    document.getElementById('lat').value=pos.coords.latitude;
+    document.getElementById('lng').value=pos.coords.longitude;
+    document.getElementById('gpsStatus').innerHTML='<i class="fas fa-check-circle text-success me-1"></i>Location captured!';
+  },()=>document.getElementById('gpsStatus').textContent='Could not get location.');
+}
+document.querySelectorAll('.pay-option').forEach(lbl=>{
+  lbl.addEventListener('click',()=>{
+    document.querySelectorAll('.pay-option').forEach(l=>l.style.borderColor='var(--border)');
+    lbl.style.borderColor='var(--primary)';
+    lbl.querySelector('input').checked=true;
+  });
+});
+// Select first option by default
+document.querySelectorAll('.pay-option')[0].style.borderColor='var(--primary)';
+</script>
+{% endblock %}

@@ -1,0 +1,88 @@
+{% extends 'base.html' %}
+{% block title %}Cart — Jobby Unique Store{% endblock %}
+{% block content %}
+<div class="page-hero"><div class="container"><h1><i class="fas fa-shopping-cart me-3"></i>Your Cart</h1></div></div>
+<div class="container py-5">
+  {% if items %}
+  <div class="row g-4">
+    <div class="col-lg-8">
+      <div class="card">
+        <div class="card-header">Cart Items ({{ items|length }})</div>
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table mb-0 align-middle">
+              <thead><tr><th>Product</th><th>Price</th><th>Qty</th><th>Subtotal</th><th></th></tr></thead>
+              <tbody>
+              {% for item in items %}
+              <tr data-price="{{ to_ugx(item.product.price) }}">  <!-- ← added data-price -->
+                <td>
+                  <div class="d-flex align-items-center gap-3">
+                    {% if item.product.images %}<img src="{{ item.product.images[0] }}" style="width:56px;height:56px;object-fit:cover;border-radius:8px;">{% endif %}
+                    <div><div style="font-weight:600;font-size:.9rem;">{{ item.product.name }}</div><div style="font-size:.75rem;color:var(--muted);">{{ item.product.category }}</div></div>
+                  </div>
+                </td>
+                <td style="font-size:.9rem;">UGX {{ "{:,}".format(to_ugx(item.product.price)) }}</td>
+                <td>
+                  <form action="{{ url_for('update_cart', item_id=item.id) }}" method="POST" class="d-flex align-items-center gap-1">
+                    <input type="number" name="quantity" value="{{ item.quantity }}" min="1" max="{{ item.product.stock }}" style="width:60px;" class="form-control form-control-sm">
+                    <button type="submit" class="btn btn-sm btn-outline-secondary"><i class="fas fa-sync-alt"></i></button>
+                  </form>
+                </td>
+                <td style="font-weight:700;color:var(--primary);" class="item-subtotal">UGX {{ "{:,}".format(to_ugx(item.product.price * item.quantity)) }}</td>  <!-- ← added class -->
+                <td><a href="{{ url_for('remove_from_cart', item_id=item.id) }}" class="btn btn-sm btn-outline-danger"><i class="fas fa-trash"></i></a></td>
+              </tr>
+              {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="mt-3"><a href="{{ url_for('index') }}" class="btn btn-outline-secondary"><i class="fas fa-arrow-left me-2"></i>Continue Shopping</a></div>
+    </div>
+    <div class="col-lg-4">
+      <div class="card">
+        <div class="card-header">Order Summary</div>
+        <div class="card-body">
+          {% set subtotal = namespace(val=0) %}
+          {% for item in items %}{% set subtotal.val = subtotal.val + item.product.price * item.quantity %}{% endfor %}
+          <div class="d-flex justify-content-between mb-2"><span>Subtotal</span><span id="cart-subtotal">UGX {{ "{:,}".format(to_ugx(subtotal.val)) }}</span></div>  <!-- ← added id -->
+          <div class="d-flex justify-content-between mb-2"><span>Delivery</span><span class="text-success">Free</span></div>
+          <div class="divider"></div>
+          <div class="d-flex justify-content-between mb-4"><strong style="font-family:'Syne',sans-serif;font-size:1.1rem;">Total</strong><strong id="cart-total" style="color:var(--primary);font-family:'Syne',sans-serif;font-size:1.1rem;">UGX {{ "{:,}".format(to_ugx(subtotal.val)) }}</strong></div>  <!-- ← added id -->
+          <a href="{{ url_for('checkout') }}" class="btn btn-primary w-100 py-2"><i class="fas fa-lock me-2"></i>Proceed to Checkout</a>
+          <div class="mt-3 text-center" style="font-size:.8rem;color:var(--muted);"><i class="fas fa-shield-alt me-1"></i>Secure checkout</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% else %}
+  <div class="empty-state"><i class="fas fa-shopping-cart"></i><h4 class="syne">Your cart is empty</h4><p>Browse our products and add something!</p><a href="{{ url_for('index') }}" class="btn btn-primary">Shop Now</a></div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.querySelectorAll('input[name="quantity"]').forEach(function(input) {
+    input.addEventListener('input', function() {
+        const qty      = parseInt(this.value) || 1;
+        const row      = this.closest('tr');
+        const price    = parseFloat(row.dataset.price);
+        const subtotal = qty * price;
+
+        // Update row subtotal
+        row.querySelector('.item-subtotal').textContent = 'UGX ' + Math.round(subtotal).toLocaleString();
+
+        // Recalculate cart total
+        let total = 0;
+        document.querySelectorAll('input[name="quantity"]').forEach(function(inp) {
+            const r = inp.closest('tr');
+            total += (parseInt(inp.value) || 1) * parseFloat(r.dataset.price);
+        });
+
+        document.getElementById('cart-total').textContent    = 'UGX ' + Math.round(total).toLocaleString();
+        document.getElementById('cart-subtotal').textContent = 'UGX ' + Math.round(total).toLocaleString();
+    });
+});
+</script>
+{% endblock %}

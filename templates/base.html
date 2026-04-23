@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>{% block title %}Jobby Unique Store{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&family=Montserrat:wght@700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.2/css/bootstrap.min.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  {% if recaptcha_site %}<script src="https://www.google.com/recaptcha/api.js?render={{ recaptcha_site }}"></script>{% endif %}
+  <style>
+    :root{
+      --primary:#1565C0;--primary-dk:#0D47A1;--primary-lt:#E3F2FD;
+      --dark:#0A1628;--dark2:#112240;
+      --accent:#FFC107;--accent-dk:#E6A800;
+      --bg:#F4F6FB;--surface:#fff;--border:#DDE3EE;
+      --text:#1A1A2E;--muted:#6B7A99;
+      --success:#2E7D32;--danger:#C62828;
+      --radius:12px;--shadow:0 4px 24px rgba(21,101,192,.10);--shadow-lg:0 8px 40px rgba(21,101,192,.18);
+    }
+    *,*::before,*::after{box-sizing:border-box;}
+    body{font-family:'Poppins',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;display:flex;flex-direction:column;}
+    h1,h2,h3,h4,h5,.brand,.mont{font-family:'Montserrat',sans-serif;}
+    main{flex:1;}
+
+    /* NAVBAR */
+    .navbar{background:var(--dark);padding:0;position:sticky;top:0;z-index:1000;box-shadow:0 2px 20px rgba(0,0,0,.35);}
+    .navbar-inner{display:flex;align-items:center;gap:16px;padding:12px 0;}
+    .navbar-brand{font-family:'Montserrat',sans-serif;font-weight:900;font-size:1.35rem;color:#fff!important;letter-spacing:-.5px;text-decoration:none;}
+    .navbar-brand span{color:var(--accent);}
+    .nav-link{color:rgba(255,255,255,.82)!important;font-weight:500;font-size:.875rem;padding:7px 13px!important;border-radius:8px;transition:.2s;}
+    .nav-link:hover,.nav-link.active{color:#fff!important;background:rgba(255,255,255,.12);}
+    .nav-icon-btn{position:relative;color:rgba(255,255,255,.82);padding:8px 11px;border-radius:8px;transition:.2s;text-decoration:none;display:inline-flex;align-items:center;font-size:1.05rem;}
+    .nav-icon-btn:hover{color:#fff;background:rgba(255,255,255,.12);}
+    .badge-count{position:absolute;top:2px;right:2px;background:var(--accent);color:var(--dark);font-size:.6rem;font-weight:800;width:17px;height:17px;border-radius:50%;display:flex;align-items:center;justify-content:center;}
+    .search-form{flex:1;max-width:380px;}
+    .search-form .form-control{background:rgba(255,255,255,.09);border:1.5px solid rgba(255,255,255,.18);color:#fff;border-radius:8px 0 0 8px;font-size:.875rem;padding:9px 14px;}
+    .search-form .form-control::placeholder{color:rgba(255,255,255,.4);}
+    .search-form .form-control:focus{background:rgba(255,255,255,.14);border-color:var(--accent);box-shadow:none;color:#fff;}
+    .search-form .btn{background:var(--accent);border:none;border-radius:0 8px 8px 0;color:var(--dark);font-weight:700;padding:9px 16px;}
+    .search-form .btn:hover{background:var(--accent-dk);}
+    .navbar-toggler{border-color:rgba(255,255,255,.3);padding:4px 8px;}
+    .navbar-toggler-icon{background-image:url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3e%3cpath stroke='rgba(255,255,255,.85)' stroke-width='2' d='M4 7h22M4 15h22M4 23h22'/%3e%3c/svg%3e");}
+
+    /* ALERTS */
+    .alert{border:none;border-radius:var(--radius);font-size:.875rem;border-left:4px solid;}
+    .alert-success{background:#E8F5E9;border-color:#4CAF50;color:#1B5E20;}
+    .alert-danger{background:#FFEBEE;border-color:#EF5350;color:#B71C1C;}
+    .alert-warning{background:#FFF8E1;border-color:#FFC107;color:#5D4037;}
+    .alert-info{background:#E3F2FD;border-color:#1565C0;color:#0D47A1;}
+
+    /* BUTTONS */
+    .btn-primary{background:var(--primary);border:none;color:#fff;font-weight:600;border-radius:8px;transition:.2s;}
+    .btn-primary:hover{background:var(--primary-dk);color:#fff;transform:translateY(-1px);}
+    .btn-accent{background:var(--accent);border:none;color:var(--dark);font-weight:700;border-radius:8px;transition:.2s;}
+    .btn-accent:hover{background:var(--accent-dk);color:var(--dark);}
+    .btn-outline-primary{border:2px solid var(--primary);color:var(--primary);font-weight:600;border-radius:8px;}
+    .btn-outline-primary:hover{background:var(--primary);color:#fff;}
+    .btn-dark{background:var(--dark);border:none;border-radius:8px;font-weight:600;}
+    .btn-dark:hover{background:var(--dark2);}
+
+    /* CARDS */
+    .card{border:1.5px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);background:var(--surface);}
+    .card-header{background:var(--dark);color:#fff;border-radius:var(--radius) var(--radius) 0 0!important;font-family:'Montserrat',sans-serif;font-weight:700;padding:15px 20px;border:none;}
+
+    /* PRODUCT CARDS */
+    .product-card{border:1.5px solid var(--border);border-radius:var(--radius);overflow:hidden;transition:.25s;background:var(--surface);height:100%;}
+    .product-card:hover{transform:translateY(-5px);box-shadow:var(--shadow-lg);border-color:var(--primary);}
+    .product-img-wrap{position:relative;overflow:hidden;aspect-ratio:1;background:#EEF2FF;}
+    .product-img-wrap img{width:100%;height:100%;object-fit:cover;transition:transform .4s;}
+    .product-card:hover .product-img-wrap img{transform:scale(1.06);}
+    .product-badge{position:absolute;top:10px;left:10px;font-size:.7rem;font-weight:700;padding:3px 9px;border-radius:20px;}
+    .badge-out{background:#FFEBEE;color:#C62828;}
+    .badge-low{background:#FFF8E1;color:#E65100;}
+    .product-name{font-family:'Montserrat',sans-serif;font-weight:700;font-size:.92rem;color:var(--dark);margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+    .product-cat{font-size:.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;margin-bottom:6px;}
+    .product-price{font-family:'Montserrat',sans-serif;font-weight:800;font-size:1.05rem;color:var(--primary);}
+    .star-rating{color:var(--accent);font-size:.8rem;}
+
+    /* PAGE SECTIONS */
+    .page-hero{background:linear-gradient(135deg,var(--dark) 0%,var(--dark2) 100%);color:#fff;padding:36px 0;}
+    .page-hero h1{font-family:'Montserrat',sans-serif;font-weight:800;margin:0;}
+    .section-title{font-family:'Montserrat',sans-serif;font-weight:800;color:var(--dark);position:relative;}
+    .section-title::after{content:'';display:block;width:44px;height:4px;background:var(--accent);border-radius:2px;margin-top:8px;}
+
+    /* FORMS */
+    .form-control,.form-select{border:1.5px solid var(--border);border-radius:8px;padding:10px 14px;font-size:.9rem;font-family:'Poppins',sans-serif;transition:border-color .2s;}
+    .form-control:focus,.form-select:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(21,101,192,.12);}
+    .form-label{font-weight:600;font-size:.85rem;margin-bottom:5px;color:var(--dark);}
+    .input-group-text{background:#F0F4FF;border:1.5px solid var(--border);color:var(--primary);}
+
+    /* AUTH PAGES */
+    .auth-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,var(--dark) 0%,var(--primary) 100%);padding:24px;}
+    .auth-card{width:100%;max-width:900px;background:var(--surface);border-radius:20px;box-shadow:0 20px 60px rgba(0,0,0,.3);overflow:hidden;display:flex;min-height:520px;}
+    .auth-left{flex:1;padding:44px 40px;display:flex;flex-direction:column;justify-content:center;}
+    .auth-right{width:45%;background:linear-gradient(160deg,var(--primary) 0%,var(--dark) 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px;position:relative;overflow:hidden;}
+    .auth-right::before{content:'';position:absolute;top:-60px;right:-60px;width:240px;height:240px;background:rgba(255,193,7,.12);border-radius:50%;}
+    .auth-right::after{content:'';position:absolute;bottom:-40px;left:-40px;width:180px;height:180px;background:rgba(255,255,255,.07);border-radius:50%;}
+    .auth-logo{font-family:'Montserrat',sans-serif;font-weight:900;font-size:1.8rem;margin-bottom:4px;}
+    .auth-logo span{color:var(--accent);}
+    @media(max-width:680px){.auth-card{flex-direction:column;}.auth-right{width:100%;min-height:180px;}.auth-right .auth-img{display:none;}}
+
+    /* FOOTER */
+    footer{background:var(--dark);color:rgba(255,255,255,.7);padding:48px 0 24px;margin-top:auto;}
+    footer h5{font-family:'Montserrat',sans-serif;color:#fff;font-weight:700;margin-bottom:16px;}
+    footer a{color:rgba(255,255,255,.6);text-decoration:none;font-size:.875rem;line-height:2;}
+    footer a:hover{color:var(--accent);}
+    .footer-brand{font-family:'Montserrat',sans-serif;font-size:1.5rem;font-weight:900;color:#fff;}
+    .footer-brand span{color:var(--accent);}
+    .footer-bottom{border-top:1px solid rgba(255,255,255,.1);padding-top:20px;margin-top:32px;font-size:.8rem;}
+    .social-link{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:8px;background:rgba(255,255,255,.1);color:#fff;text-decoration:none;transition:.2s;margin-right:8px;}
+    .social-link:hover{background:var(--accent);color:var(--dark);}
+
+    /* MISC */
+    .table th{font-family:'Montserrat',sans-serif;font-weight:700;font-size:.82rem;background:#F0F4FF;color:var(--dark);}
+    .badge{border-radius:20px;font-weight:600;}
+    .status-pending{background:#FFF8E1;color:#E65100;}
+    .status-processing{background:#E3F2FD;color:#1565C0;}
+    .status-shipped{background:#F3E5F5;color:#6A1B9A;}
+    .status-outfordelivery{background:#E8F5E9;color:#2E7D32;}
+    .status-delivered{background:#E8F5E9;color:#1B5E20;}
+    .status-cancelled{background:#FFEBEE;color:#C62828;}
+    .divider{height:1px;background:var(--border);margin:20px 0;}
+    .empty-state{text-align:center;padding:60px 24px;color:var(--muted);}
+    .empty-state i{font-size:3.5rem;margin-bottom:16px;color:var(--border);}
+    .page-link{border-radius:8px!important;margin:0 2px;border:1.5px solid var(--border);color:var(--primary);}
+    .page-link:hover,.page-item.active .page-link{background:var(--primary);border-color:var(--primary);color:#fff;}
+  </style>
+  {% block extra_css %}{% endblock %}
+</head>
+<body>
+
+<!-- NAVBAR -->
+<nav class="navbar navbar-expand-lg">
+  <div class="container">
+    <div class="navbar-inner w-100">
+      <a class="navbar-brand me-3" href="{{ url_for('index') }}">JOBBY UNIQUE STORE<span>.</span></a>
+      <button class="navbar-toggler me-auto" type="button" data-bs-toggle="collapse" data-bs-target="#navMenu"><span class="navbar-toggler-icon"></span></button>
+      <div class="collapse navbar-collapse" id="navMenu">
+        <form class="search-form d-flex me-3" action="{{ url_for('index') }}" method="GET">
+          <input class="form-control" name="q" placeholder="Search products…" value="{{ search_query|default('') }}">
+          <button class="btn" type="submit"><i class="fas fa-search"></i></button>
+        </form>
+        <ul class="navbar-nav align-items-center gap-1 ms-auto">
+          <li class="nav-item"><a class="nav-link" href="{{ url_for('index') }}"><i class="fas fa-home me-1"></i>Home</a></li>
+          {% if current_user.is_authenticated %}
+            {% if current_user.is_admin %}
+            <li class="nav-item dropdown">
+              <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown"><i class="fas fa-cog me-1"></i>Admin</a>
+              <ul class="dropdown-menu">
+                <li><a class="dropdown-item" href="{{ url_for('admin') }}"><i class="fas fa-tachometer-alt me-2"></i>Dashboard</a></li>
+                <li><a class="dropdown-item" href="{{ url_for('admin_orders') }}"><i class="fas fa-shopping-bag me-2"></i>Orders</a></li>
+                <li><a class="dropdown-item" href="{{ url_for('admin_users') }}"><i class="fas fa-users me-2"></i>Users</a></li>
+                <li><a class="dropdown-item" href="{{ url_for('admin_reports') }}"><i class="fas fa-chart-bar me-2"></i>Reports</a></li>
+                <li><a class="dropdown-item" href="{{ url_for('admin_settings') }}"><i class="fas fa-sliders-h me-2"></i>Settings</a></li>
+              </ul>
+            </li>
+            {% endif %}
+            <li class="nav-item"><a class="nav-icon-btn" href="{{ url_for('wishlist') }}"><i class="fas fa-heart"></i>{% if wishlist_count > 0 %}<span class="badge-count">{{ wishlist_count }}</span>{% endif %}</a></li>
+            <li class="nav-item"><a class="nav-icon-btn" href="{{ url_for('cart') }}"><i class="fas fa-shopping-cart"></i>{% if cart_count > 0 %}<span class="badge-count">{{ cart_count }}</span>{% endif %}</a></li>
+            <li class="nav-item dropdown">
+              <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown"><i class="fas fa-user-circle me-1"></i>{{ current_user.username }}</a>
+              <ul class="dropdown-menu dropdown-menu-end">
+                <li><a class="dropdown-item" href="{{ url_for('profile') }}"><i class="fas fa-user me-2"></i>Profile</a></li>
+                <li><a class="dropdown-item" href="{{ url_for('my_orders') }}"><i class="fas fa-box me-2"></i>My Orders</a></li>
+                <li><a class="dropdown-item" href="{{ url_for('wishlist') }}"><i class="fas fa-heart me-2"></i>Wishlist</a></li>
+                <li><hr class="dropdown-divider"></li>
+                <li><a class="dropdown-item text-danger" href="{{ url_for('logout') }}"><i class="fas fa-sign-out-alt me-2"></i>Logout</a></li>
+              </ul>
+            </li>
+          {% else %}
+            <li class="nav-item"><a class="nav-link" href="{{ url_for('login') }}">Login</a></li>
+            <li class="nav-item"><a class="btn btn-accent btn-sm ms-1 px-3" href="{{ url_for('register') }}">Register</a></li>
+          {% endif %}
+        </ul>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<!-- FLASH MESSAGES -->
+<div class="container mt-3">
+  {% with messages = get_flashed_messages(with_categories=true) %}{% if messages %}{% for cat, msg in messages %}
+  <div class="alert alert-{{ 'danger' if cat == 'error' else cat }} alert-dismissible fade show">
+    <i class="fas {% if cat=='success' %}fa-check-circle{% elif cat=='danger' or cat=='error' %}fa-exclamation-circle{% elif cat=='warning' %}fa-exclamation-triangle{% else %}fa-info-circle{% endif %} me-2"></i>{{ msg }}
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+  </div>
+  {% endfor %}{% endif %}{% endwith %}
+</div>
+
+<main>{% block content %}{% endblock %}</main>
+
+<!-- FOOTER -->
+<footer>
+  <div class="container">
+    <div class="row g-4">
+      <div class="col-lg-4">
+        <div class="footer-brand mb-3">JOBBY UNIQUE STORE<span>.</span></div>
+        <p style="font-size:.875rem;"> Quality products delivered to your doorstep across Kampala and beyond.</p>
+        <div class="mt-3">
+          <a class="social-link" href="#"><i class="fab fa-facebook-f"></i></a>
+          <a class="social-link" href="#"><i class="fab fa-instagram"></i></a>
+          <a class="social-link" href="#"><i class="fab fa-whatsapp"></i></a>
+          <a class="social-link" href="#"><i class="fab fa-twitter"></i></a>
+        </div>
+      </div>
+      <div class="col-6 col-lg-2"><h5>Shop</h5><ul class="list-unstyled"><li><a href="{{ url_for('index') }}">All Products</a></li><li><a href="{{ url_for('cart') }}">My Cart</a></li>{% if current_user.is_authenticated %}<li><a href="{{ url_for('wishlist') }}">Wishlist</a></li><li><a href="{{ url_for('my_orders') }}">My Orders</a></li>{% endif %}</ul></div>
+      <div class="col-6 col-lg-2"><h5>Account</h5><ul class="list-unstyled">{% if current_user.is_authenticated %}<li><a href="{{ url_for('profile') }}">My Profile</a></li><li><a href="{{ url_for('logout') }}">Logout</a></li>{% else %}<li><a href="{{ url_for('login') }}">Login</a></li><li><a href="{{ url_for('register') }}">Create Account</a></li>{% endif %}</ul></div>
+      <div class="col-lg-4"><h5>Contact Us</h5>{% if settings %}<p style="font-size:.875rem;"><i class="fab fa-whatsapp me-2" style="color:#25D366;"></i><a href="https://wa.me/{{ settings.whatsapp_number }}">+{{ settings.whatsapp_number }}</a></p>{% endif %}<p style="font-size:.875rem;"><i class="fas fa-map-marker-alt me-2" style="color:var(--accent);"></i>Kampala, Uganda</p><p style="font-size:.875rem;"><i class="fas fa-clock me-2" style="color:var(--accent);"></i>Mon–Sat, 8am–8pm EAT</p></div>
+    </div>
+    <div class="footer-bottom d-flex justify-content-between flex-wrap gap-2"><span>&copy; 2026 Jobby Unique Store. All rights reserved.</span><span>Made with <i class="fas fa-heart" style="color:var(--accent);"></i> in Uganda</span></div>
+  </div>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.2/js/bootstrap.bundle.min.js"></script>
+{% block extra_js %}{% endblock %}
+</body>
+</html>
