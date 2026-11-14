@@ -1,0 +1,158 @@
+{% extends 'base.html' %}
+{% block title %}{{ product.name }} — Jobby Unique Store{% endblock %}
+{% block refresh %}<meta http-equiv="refresh" content="60">{% endblock %}
+{% block content %}
+<div class="container py-5">
+  <nav aria-label="breadcrumb" class="mb-4">
+    <ol class="breadcrumb">
+      <li class="breadcrumb-item"><a href="{{ url_for('index') }}" style="color:var(--primary);">Shop</a></li>
+      <li class="breadcrumb-item"><a href="{{ url_for('index', category=product.category) }}" style="color:var(--primary);">{{ product.category }}</a></li>
+      <li class="breadcrumb-item active">{{ product.name }}</li>
+    </ol>
+  </nav>
+  <div class="row g-5">
+    <!-- Images -->
+    <div class="col-lg-5">
+      {% if product.images %}
+      <div class="mb-3" style="border-radius:var(--radius);overflow:hidden;aspect-ratio:1;background:#F5F5F5;">
+        <img id="mainImg" src="{{ product.images[0] }}" alt="{{ product.name }}" style="width:100%;height:100%;object-fit:cover;">
+      </div>
+      {% if product.images|length > 1 %}
+      <div class="d-flex gap-2 flex-wrap">
+        {% for img in product.images %}
+        <img src="{{ img }}" onclick="document.getElementById('mainImg').src=this.src" style="width:72px;height:72px;object-fit:cover;border-radius:8px;cursor:pointer;border:2px solid var(--border);transition:.2s;" onmouseover="this.style.borderColor='var(--primary)'" onmouseout="this.style.borderColor='var(--border)'" alt="thumb">
+        {% endfor %}
+      </div>
+      {% endif %}
+      {% else %}
+      <div style="background:#F5F5F5;border-radius:var(--radius);aspect-ratio:1;display:flex;align-items:center;justify-content:center;"><i class="fas fa-image fa-5x text-muted"></i></div>
+      {% endif %}
+    </div>
+
+    <!-- Info -->
+    <div class="col-lg-7">
+      <p style="color:var(--primary);font-weight:700;text-transform:uppercase;font-size:.8rem;letter-spacing:1px;">{{ product.category }}</p>
+      <h1 style="font-family:'Syne',sans-serif;font-weight:800;font-size:clamp(1.5rem,3vw,2rem);">{{ product.name }}</h1>
+
+      <!-- Rating -->
+      <div class="d-flex align-items-center gap-2 mb-3">
+        <div class="star-rating" style="font-size:1rem;">
+          {% set avg = product.avg_rating() %}
+          {% for i in range(1,6) %}<i class="fas fa-star" style="color:{% if i <= avg %}var(--accent){% else %}#ddd{% endif %};"></i>{% endfor %}
+        </div>
+        <span style="color:var(--muted);font-size:.9rem;">{{ avg }} / 5.0 ({{ product.reviews|length }} review{% if product.reviews|length != 1 %}s{% endif %})</span>
+      </div>
+
+      <div style="font-size:2rem;font-family:'Syne',sans-serif;font-weight:800;color:var(--primary);margin-bottom:16px;">
+        UGX {{ "{:,}".format(to_ugx(product.price)) }}
+      </div>
+
+      <!-- Stock status -->
+      {% if product.is_out_of_stock() %}
+      <span class="badge badge-out px-3 py-2 mb-3" style="font-size:.85rem;"><i class="fas fa-times-circle me-1"></i>Out of Stock</span>
+      {% elif product.is_low_stock() %}
+      <span class="badge badge-low px-3 py-2 mb-3" style="font-size:.85rem;"><i class="fas fa-exclamation-triangle me-1"></i>Only {{ product.stock }} left!</span>
+      {% else %}
+      <span style="background:#E8F5E9;color:#2E7D32;padding:6px 14px;border-radius:8px;font-size:.85rem;font-weight:600;" class="mb-3 d-inline-block"><i class="fas fa-check-circle me-1"></i>In Stock ({{ product.stock }} available)</span>
+      {% endif %}
+
+      <div style="background:#F8F8F6;border-radius:var(--radius);padding:16px;margin:16px 0;font-size:.95rem;line-height:1.7;">
+        {{ product.description or 'No description available.' }}
+      </div>
+
+      <div class="d-flex gap-3 flex-wrap">
+        {% if not product.is_out_of_stock() %}
+        <form action="{{ url_for('add_to_cart', product_id=product.id) }}" method="POST" class="d-inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-primary px-5 py-2"><i class="fas fa-cart-plus me-2"></i>Add to Cart</button>
+        </form>
+        {% else %}
+        <button class="btn btn-secondary px-5 py-2" disabled>Out of Stock</button>
+        {% endif %}
+        {% if current_user.is_authenticated %}
+        <form action="{{ url_for('toggle_wishlist', product_id=product.id) }}" method="POST" class="d-inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn {% if in_wishlist %}btn-danger{% else %}btn-outline-primary{% endif %} px-4 py-2">
+            <i class="fas fa-heart me-2"></i>{% if in_wishlist %}Wishlisted{% else %}Wishlist{% endif %}
+          </button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- REVIEWS -->
+  <div class="divider mt-5"></div>
+  <div class="row g-4 mt-2">
+    <div class="col-lg-8">
+      <h3 class="section-title mb-4">Customer Reviews</h3>
+      {% if product.reviews %}
+        {% for review in product.reviews %}
+        <div class="card mb-3">
+          <div class="card-body">
+            <div class="d-flex justify-content-between align-items-start">
+              <div>
+                <strong>{{ review.user.username }}</strong>
+                <div class="star-rating my-1">{% for i in range(1,6) %}<i class="fas fa-star" style="color:{% if i <= review.rating %}var(--accent){% else %}#ddd{% endif %};"></i>{% endfor %}</div>
+              </div>
+              <small class="text-muted">{{ review.created_at.strftime('%b %d, %Y') }}</small>
+            </div>
+            {% if review.comment %}<p class="mb-0 mt-2" style="color:var(--muted);">{{ review.comment }}</p>{% endif %}
+          </div>
+        </div>
+        {% endfor %}
+      {% else %}
+      <div class="empty-state" style="padding:32px;">
+        <i class="fas fa-star"></i>
+        <p>No reviews yet. Be the first to review!</p>
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- Write a Review -->
+    <div class="col-lg-4">
+      <div class="card">
+        <div class="card-header"><i class="fas fa-pen me-2"></i>Write a Review</div>
+        <div class="card-body">
+          {% if current_user.is_authenticated %}
+            {% if user_review %}
+            <p class="text-success"><i class="fas fa-check-circle me-2"></i>You've already reviewed this product.</p>
+            {% else %}
+            <form method="POST">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <div class="mb-3">
+                <label class="form-label">Rating</label>
+                <div class="d-flex gap-2">
+                  {% for i in range(1,6) %}
+                  <label style="cursor:pointer;font-size:1.5rem;color:#ddd;" class="star-label" data-val="{{ i }}">
+                    <input type="radio" name="rating" value="{{ i }}" style="display:none;" required>
+                    <i class="fas fa-star"></i>
+                  </label>
+                  {% endfor %}
+                </div>
+              </div>
+              <div class="mb-3">
+                <label class="form-label">Comment (optional)</label>
+                <textarea class="form-control" name="comment" rows="3" placeholder="Share your experience…"></textarea>
+              </div>
+              <button type="submit" class="btn btn-primary w-100">Submit Review</button>
+            </form>
+            {% endif %}
+          {% else %}
+          <p class="text-center text-muted"><a href="{{ url_for('login') }}" style="color:var(--primary);">Log in</a> to write a review.</p>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+document.querySelectorAll('.star-label').forEach((lbl,idx,all)=>{
+  lbl.addEventListener('mouseenter',()=>all.forEach((l,i)=>l.querySelector('i').style.color=i<=idx?'var(--accent)':'#ddd'));
+  lbl.addEventListener('mouseleave',()=>{const checked=document.querySelector('input[name="rating"]:checked');all.forEach((l,i)=>l.querySelector('i').style.color=checked&&i<parseInt(checked.value)?'var(--accent)':'#ddd');});
+  lbl.addEventListener('click',()=>all.forEach((l,i)=>l.querySelector('i').style.color=i<=idx?'var(--accent)':'#ddd'));
+});
+</script>
+{% endblock %}

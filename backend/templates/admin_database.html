@@ -1,0 +1,155 @@
+{% extends 'base.html' %}
+{% block title %}Database Viewer — Admin{% endblock %}
+{% block content %}
+<div style="background:linear-gradient(135deg,var(--dark) 0%,var(--primary) 100%);padding:28px 0;">
+  <div class="container d-flex justify-content-between align-items-center flex-wrap gap-3">
+    <div>
+      <h1 style="font-family:'Montserrat',sans-serif;font-weight:900;color:#fff;font-size:1.6rem;margin:0;">
+        <i class="fas fa-database me-2" style="color:var(--accent);"></i>Database Viewer
+      </h1>
+      <p style="color:rgba(255,255,255,.65);margin:4px 0 0;font-size:.875rem;">Browse all database tables at a glance</p>
+    </div>
+    <a href="{{ url_for('admin') }}" class="btn btn-outline-light btn-sm"><i class="fas fa-arrow-left me-1"></i>Dashboard</a>
+  </div>
+</div>
+
+<div class="container py-4">
+  <!-- Stats -->
+  <div class="row g-3 mb-4">
+    <div class="col-md-3">
+      <div class="card text-center py-3">
+        <div style="font-family:'Montserrat',sans-serif;font-weight:800;font-size:1.6rem;color:var(--primary);">{{ tables.users|length }}</div>
+        <div style="font-size:.82rem;color:var(--muted);">Users</div>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="card text-center py-3">
+        <div style="font-family:'Montserrat',sans-serif;font-weight:800;font-size:1.6rem;color:var(--success);">{{ tables.products|length }}</div>
+        <div style="font-size:.82rem;color:var(--muted);">Products</div>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="card text-center py-3">
+        <div style="font-family:'Montserrat',sans-serif;font-weight:800;font-size:1.6rem;color:var(--accent);">{{ tables.orders|length }}</div>
+        <div style="font-size:.82rem;color:var(--muted);">Orders</div>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="card text-center py-3">
+        <div style="font-family:'Montserrat',sans-serif;font-weight:800;font-size:1.6rem;color:var(--danger);">{{ tables.activity|length }}</div>
+        <div style="font-size:.82rem;color:var(--muted);">Activity Logs</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Users Table -->
+  <div class="card mb-4">
+    <div class="card-header"><i class="fas fa-users me-2"></i>Users</div>
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table mb-0" style="font-size:.82rem;">
+          <thead><tr><th>#</th><th>Username</th><th>Email</th><th>Phone</th><th>Admin</th><th>Active</th><th>2FA</th><th>Joined</th></tr></thead>
+          <tbody>
+          {% for u in tables.users %}
+          <tr>
+            <td>{{ u.id }}</td>
+            <td style="font-weight:700;">{{ u.username }}</td>
+            <td>{{ u.email or '—' }}</td>
+            <td>{{ u.phone or '—' }}</td>
+            <td>{% if u.is_admin %}<span class="badge" style="background:#E3F2FD;color:#1565C0;">Yes</span>{% else %}No{% endif %}</td>
+            <td>{% if u.is_active_acct %}<span class="badge" style="background:#E8F5E9;color:#2E7D32;">Active</span>{% else %}<span class="badge" style="background:#FFEBEE;color:#C62828;">Inactive</span>{% endif %}</td>
+            <td>{% if u.two_fa_enabled %}On{% else %}Off{% endif %}</td>
+            <td>{{ u.created_at.strftime('%d %b %Y') if u.created_at else '—' }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="8" class="text-center py-3 text-muted">No users.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Products Table -->
+  <div class="card mb-4">
+    <div class="card-header"><i class="fas fa-box me-2"></i>Products</div>
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table mb-0" style="font-size:.82rem;">
+          <thead><tr><th>#</th><th>Name</th><th>Category</th><th>Price (USD)</th><th>Stock</th><th>Reviews</th><th>Created</th></tr></thead>
+          <tbody>
+          {% for p in tables.products %}
+          <tr>
+            <td>{{ p.id }}</td>
+            <td style="font-weight:700;">{{ p.name }}</td>
+            <td>{{ p.category }}</td>
+            <td>${{ '%.2f'|format(p.price) }}</td>
+            <td>
+              {% if p.stock <= 0 %}<span class="badge" style="background:#FFEBEE;color:#C62828;">Out</span>
+              {% elif p.stock <= 5 %}<span class="badge" style="background:#FFF8E1;color:#E65100;">{{ p.stock }} low</span>
+              {% else %}{{ p.stock }}{% endif %}
+            </td>
+            <td>{{ p.reviews|length }}</td>
+            <td>{{ p.created_at.strftime('%d %b %Y') if p.created_at else '—' }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="7" class="text-center py-3 text-muted">No products.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Orders Table -->
+  <div class="card mb-4">
+    <div class="card-header"><i class="fas fa-shopping-bag me-2"></i>Orders</div>
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table mb-0" style="font-size:.82rem;">
+          <thead><tr><th>#</th><th>Customer</th><th>Date</th><th>Total</th><th>Payment</th><th>Status</th></tr></thead>
+          <tbody>
+          {% for o in tables.orders %}
+          <tr>
+            <td>#{{ o.id }}</td>
+            <td style="font-weight:700;">{{ o.user.username }}</td>
+            <td>{{ o.order_date.strftime('%d %b %Y') if o.order_date else '—' }}</td>
+            <td>UGX {{ '{:,}'.format(o.total|int) }}</td>
+            <td>{{ o.payment_method }}</td>
+            <td><span class="badge status-{{ o.status|lower|replace(' ','') }}">{{ o.status }}</span></td>
+          </tr>
+          {% else %}
+          <tr><td colspan="6" class="text-center py-3 text-muted">No orders.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Activity Log -->
+  <div class="card mb-4">
+    <div class="card-header"><i class="fas fa-history me-2"></i>Recent Activity (last 100)</div>
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table mb-0" style="font-size:.82rem;">
+          <thead><tr><th>Time</th><th>User</th><th>Action</th><th>Detail</th><th>IP</th></tr></thead>
+          <tbody>
+          {% for a in tables.activity %}
+          <tr>
+            <td>{{ a.created_at.strftime('%d %b %Y, %H:%M') if a.created_at else '—' }}</td>
+            <td style="font-weight:700;">{{ a.user.username if a.user else 'System' }}</td>
+            <td><span class="badge bg-primary">{{ a.action }}</span></td>
+            <td>{{ a.detail or '—' }}</td>
+            <td style="color:var(--muted);">{{ a.ip_address or '—' }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="5" class="text-center py-3 text-muted">No activity logged.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

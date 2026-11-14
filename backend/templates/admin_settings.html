@@ -1,0 +1,89 @@
+{% extends 'base.html' %}
+{% block title %}Store Settings — Admin{% endblock %}
+{% block content %}
+<div style="background:var(--dark);padding:24px 0;border-bottom:1px solid rgba(255,255,255,.1);">
+  <div class="container d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <h1 style="font-family:'Syne',sans-serif;font-weight:800;color:#fff;font-size:1.5rem;margin:0;"><i class="fas fa-sliders-h me-2" style="color:var(--accent);"></i>Store Settings</h1>
+    <a href="{{ url_for('admin') }}" class="btn btn-sm btn-outline-light"><i class="fas fa-arrow-left me-1"></i>Dashboard</a>
+  </div>
+</div>
+<div class="container py-5" style="max-width:760px;">
+  <form method="POST">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <!-- General Settings -->
+    <div class="card mb-4">
+      <div class="card-header"><i class="fas fa-store me-2"></i>General Settings</div>
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label">Admin Notification Email</label>
+            <input class="form-control" type="email" name="order_email" value="{{ settings.order_email or '' }}" placeholder="admin@store.com">
+            <small class="text-muted">New order notifications are sent here.</small>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">WhatsApp Number</label>
+            <div class="input-group">
+              <span class="input-group-text">+</span>
+              <input class="form-control" name="whatsapp_number" value="{{ settings.whatsapp_number or '' }}" placeholder="256789729212">
+            </div>
+            <small class="text-muted">Include country code (e.g. 256 for Uganda).</small>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Currency Settings -->
+    <div class="card mb-4">
+      <div class="card-header"><i class="fas fa-coins me-2"></i>Currency Settings</div>
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label">USD → UGX Exchange Rate</label>
+            <div class="input-group">
+              <span class="input-group-text">1 USD =</span>
+              <input class="form-control" type="number" name="usd_to_ugx_rate" step="0.01" value="{{ settings.usd_to_ugx_rate or 3700 }}" min="1">
+              <span class="input-group-text">UGX</span>
+            </div>
+            <small class="text-muted">All prices are converted using this rate site-wide.</small>
+          </div>
+          <div class="col-md-6 d-flex align-items-end">
+            <div class="card w-100" style="background:var(--primary-lt);border:none;">
+              <div class="card-body py-3 text-center">
+                <div style="font-size:.8rem;color:var(--muted);">Current Rate</div>
+                <div style="font-family:'Syne',sans-serif;font-weight:800;font-size:1.4rem;color:var(--primary);">1 USD = {{ "{:,.0f}".format(settings.usd_to_ugx_rate or 3700) }} UGX</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SMS Settings -->
+    <div class="card mb-4">
+      <div class="card-header"><i class="fas fa-sms me-2"></i>SMS Settings (Africa's Talking)</div>
+      <div class="card-body">
+        <div class="alert alert-info mb-3" style="font-size:.875rem;">
+          <i class="fas fa-info-circle me-2"></i>Get your API key from <a href="https://africastalking.com" target="_blank">africastalking.com</a>. Leave blank to use console logging in dev mode.
+        </div>
+        <div class="row g-3">
+          <div class="col-md-12">
+            <label class="form-label">API Key</label>
+            <input class="form-control" name="sms_api_key" value="{{ settings.sms_api_key or '' }}" placeholder="Paste your Africa's Talking API key">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Username</label>
+            <input class="form-control" name="sms_username" value="{{ settings.sms_username or 'sandbox' }}" placeholder="sandbox or your username">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Sender ID</label>
+            <input class="form-control" name="sms_sender_id" value="{{ settings.sms_sender_id or 'JOBBYSTORE' }}" placeholder="e.g. JOBBYSTORE" maxlength="11">
+            <small class="text-muted">Max 11 characters, no spaces.</small>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <button type="submit" class="btn btn-primary px-5 py-2"><i class="fas fa-save me-2"></i>Save All Settings</button>
+  </form>
+</div>
+{% endblock %}

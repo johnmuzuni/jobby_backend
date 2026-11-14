@@ -1,0 +1,76 @@
+{% extends 'base.html' %}
+{% block title %}Edit Product — Admin{% endblock %}
+{% block content %}
+<div style="background:var(--dark);padding:24px 0;border-bottom:1px solid rgba(255,255,255,.1);">
+  <div class="container d-flex justify-content-between align-items-center">
+    <h1 style="font-family:'Syne',sans-serif;font-weight:800;color:#fff;font-size:1.5rem;margin:0;"><i class="fas fa-edit me-2" style="color:var(--accent);"></i>Edit Product</h1>
+    <a href="{{ url_for('admin') }}" class="btn btn-sm btn-outline-light"><i class="fas fa-arrow-left me-1"></i>Back</a>
+  </div>
+</div>
+<div class="container py-5" style="max-width:720px;">
+  <div class="card">
+    <div class="card-header">Editing: {{ product.name }}</div>
+    <div class="card-body">
+      <form method="POST" enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="row g-3">
+          <div class="col-md-8">
+            <label class="form-label">Product Name *</label>
+            <input class="form-control" name="name" required value="{{ product.name }}">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Category</label>
+            <input class="form-control" name="category" value="{{ product.category }}">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Price (USD) *</label>
+            <div class="input-group">
+              <span class="input-group-text">$</span>
+              <input class="form-control" type="number" name="price" step="0.01" required value="{{ product.price }}">
+            </div>
+            <small class="text-muted">Currently: UGX {{ "{:,}".format(to_ugx(product.price)) }}</small>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Stock</label>
+            <input class="form-control" type="number" name="stock" min="0" value="{{ product.stock }}">
+            <small class="text-muted {% if product.is_out_of_stock() %}text-danger{% elif product.is_low_stock() %}text-warning{% else %}text-success{% endif %}">
+              {% if product.is_out_of_stock() %}<i class="fas fa-times-circle"></i> Out of stock
+              {% elif product.is_low_stock() %}<i class="fas fa-exclamation-triangle"></i> Low stock
+              {% else %}<i class="fas fa-check-circle"></i> In stock{% endif %}
+            </small>
+          </div>
+          <div class="col-12">
+            <label class="form-label">Description</label>
+            <textarea class="form-control" name="description" rows="4">{{ product.description or '' }}</textarea>
+          </div>
+          <div class="col-12">
+            <label class="form-label">Current Images</label>
+            {% if product.images %}
+            <div class="d-flex gap-2 flex-wrap mb-2">
+              {% for img in product.images %}
+              <img src="{{ img }}" style="width:80px;height:80px;object-fit:cover;border-radius:8px;border:1px solid var(--border);" alt="img">
+              {% endfor %}
+            </div>
+            {% else %}
+            <p class="text-muted" style="font-size:.875rem;">No images yet.</p>
+            {% endif %}
+          </div>
+          <div class="col-12">
+            <label class="form-label">Upload New Images (replaces current)</label>
+            <input class="form-control" type="file" name="product_image" multiple accept="image/*">
+          </div>
+          <div class="col-12">
+            <label class="form-label">Or Replace with URLs (one per line)</label>
+            <textarea class="form-control" name="images" rows="3" placeholder="https://example.com/image.jpg">{{ images_text }}</textarea>
+          </div>
+        </div>
+        <div class="d-flex gap-3 mt-4">
+          <button type="submit" class="btn btn-primary px-5"><i class="fas fa-save me-2"></i>Save Changes</button>
+          <a href="{{ url_for('admin') }}" class="btn btn-outline-secondary">Cancel</a>
+          <button type="submit" formaction="{{ url_for('delete_product', product_id=product.id) }}" formmethod="POST" formnovalidate class="btn btn-outline-danger ms-auto" onclick="return confirm('Remove this product from the store? Order history will be kept.')"><i class="fas fa-trash me-2"></i>Delete</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,104 @@
+{% extends 'base.html' %}
+{% block title %}Profile — Jobby Unique Store{% endblock %}
+{% block content %}
+<div class="page-hero"><div class="container"><h1><i class="fas fa-user-circle me-3"></i>My Profile</h1></div></div>
+<div class="container py-5">
+  <div class="row g-4">
+    <!-- Profile & 2FA -->
+    <div class="col-lg-4">
+      <div class="card mb-4">
+        <div class="card-header"><i class="fas fa-user me-2"></i>Account Info</div>
+        <div class="card-body text-center">
+          <div style="width:80px;height:80px;border-radius:50%;background:var(--primary);color:#fff;font-family:'Syne',sans-serif;font-weight:800;font-size:2rem;display:flex;align-items:center;justify-content:center;margin:0 auto 12px;">{{ current_user.username[0].upper() }}</div>
+          <h5 class="syne mb-1">{{ current_user.username }}</h5>
+          <p class="text-muted" style="font-size:.875rem;">{{ current_user.email or 'No email set' }}</p>
+          <p class="text-muted" style="font-size:.875rem;"><i class="fas fa-phone me-1"></i>{{ current_user.phone or 'No phone set' }}</p>
+          <span class="badge {% if current_user.is_admin %}bg-danger{% else %}bg-secondary{% endif %}">{{ 'Admin' if current_user.is_admin else 'Customer' }}</span>
+        </div>
+      </div>
+      <!-- 2FA Toggle -->
+      <div class="card mb-4">
+        <div class="card-header"><i class="fas fa-shield-alt me-2"></i>Two-Factor Auth</div>
+        <div class="card-body">
+          <div class="d-flex align-items-center justify-content-between mb-3">
+            <div><div style="font-weight:600;font-size:.9rem;">SMS OTP 2FA</div><small class="text-muted">Protect your account with a one-time code</small></div>
+            <span class="badge {% if current_user.two_fa_enabled %}bg-success{% else %}bg-secondary{% endif %}">{{ 'ON' if current_user.two_fa_enabled else 'OFF' }}</span>
+          </div>
+          <form method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="toggle_2fa">
+            <button type="submit" class="btn btn-sm {% if current_user.two_fa_enabled %}btn-outline-danger{% else %}btn-outline-success{% endif %} w-100">
+              {{ 'Disable 2FA' if current_user.two_fa_enabled else 'Enable 2FA' }}
+            </button>
+          </form>
+          {% if not current_user.phone %}<small class="text-warning d-block mt-2"><i class="fas fa-exclamation-triangle me-1"></i>Add a phone number first.</small>{% endif %}
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-8">
+      <!-- Update Profile -->
+      <div class="card mb-4">
+        <div class="card-header"><i class="fas fa-edit me-2"></i>Update Profile</div>
+        <div class="card-body">
+          <form method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="update_profile">
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label class="form-label">Email Address</label>
+                <input class="form-control" type="email" name="email" value="{{ current_user.email or '' }}" placeholder="your@email.com">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Phone Number</label>
+                <input class="form-control" name="phone" value="{{ current_user.phone or '' }}" placeholder="256701234567">
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary mt-3"><i class="fas fa-save me-2"></i>Save Changes</button>
+          </form>
+        </div>
+      </div>
+      <!-- Change Password -->
+      <div class="card mb-4">
+        <div class="card-header"><i class="fas fa-lock me-2"></i>Change Password</div>
+        <div class="card-body">
+          <form method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="change_password">
+            <div class="row g-3">
+              <div class="col-md-4"><label class="form-label">Current Password</label><input class="form-control" type="password" name="old_password" required></div>
+              <div class="col-md-4"><label class="form-label">New Password</label><input class="form-control" type="password" name="new_password" required placeholder="Min. 6 chars"></div>
+              <div class="col-md-4"><label class="form-label">Confirm New</label><input class="form-control" type="password" name="confirm_password" required></div>
+            </div>
+            <button type="submit" class="btn btn-dark mt-3"><i class="fas fa-key me-2"></i>Update Password</button>
+          </form>
+        </div>
+      </div>
+      <!-- Recent Orders -->
+      {% if orders %}
+      <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center"><span><i class="fas fa-box me-2"></i>Recent Orders</span><a href="{{ url_for('my_orders') }}" style="color:var(--accent);font-size:.875rem;">View All</a></div>
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table mb-0 align-middle">
+              <thead><tr><th>#</th><th>Date</th><th>Total</th><th>Status</th><th></th></tr></thead>
+              <tbody>
+              {% for order in orders %}
+              <tr>
+                <td><strong>#{{ order.id }}</strong></td>
+                <td style="font-size:.875rem;">{{ order.order_date.strftime('%d %b %Y') }}</td>
+                <td style="color:var(--primary);font-weight:700;">UGX {{ "{:,}".format(to_ugx(order.total)) }}</td>
+                <td><span class="badge status-{{ order.status.lower().replace(' ','') }}">{{ order.status }}</span></td>
+                <td><a href="{{ url_for('track_order', order_id=order.id) }}" class="btn btn-sm btn-outline-primary"><i class="fas fa-eye"></i></a></td>
+              </tr>
+              {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

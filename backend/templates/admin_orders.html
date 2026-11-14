@@ -1,0 +1,149 @@
+{% extends 'base.html' %}
+{% block title %}Admin Orders — Jobby Unique Store{% endblock %}
+{% block content %}
+<div style="background:var(--dark);padding:24px 0;border-bottom:1px solid rgba(255,255,255,.1);">
+  <div class="container d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <h1 style="font-family:'Syne',sans-serif;font-weight:800;color:#fff;font-size:1.5rem;margin:0;"><i class="fas fa-shopping-bag me-2" style="color:var(--accent);"></i>All Orders</h1>
+    <div class="d-flex gap-2">
+      <a href="{{ url_for('admin') }}" class="btn btn-sm btn-outline-light"><i class="fas fa-arrow-left me-1"></i>Dashboard</a>
+      <a href="{{ url_for('admin_settings') }}" class="btn btn-sm btn-outline-light"><i class="fas fa-cog me-1"></i>Settings</a>
+    </div>
+  </div>
+</div>
+<div class="container py-4">
+  <!-- Filters -->
+  <div class="card mb-4">
+    <div class="card-body">
+      <form class="row g-3 align-items-end" method="GET">
+        <div class="col-md-4">
+          <label class="form-label">Filter by Status</label>
+          <select class="form-select" name="status" onchange="this.form.submit()">
+            <option value="">All Statuses</option>
+            {% for s in ['Pending','Processing','Shipped','Out for Delivery','Delivered','Cancelled'] %}
+            <option value="{{ s }}" {% if current_status == s %}selected{% endif %}>{{ s }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label">Filter by Payment</label>
+          <select class="form-select" name="payment" onchange="this.form.submit()">
+            <option value="">All Payments</option>
+            <option value="Paid">Paid</option>
+            <option value="Unpaid">Unpaid</option>
+          </select>
+        </div>
+        <div class="col-md-4">
+          <a href="{{ url_for('admin_orders') }}" class="btn btn-outline-secondary w-100"><i class="fas fa-times me-1"></i>Clear Filters</a>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+      <span><i class="fas fa-list me-2"></i>Orders</span>
+      <span class="badge bg-secondary">{{ orders.total }} total</span>
+    </div>
+    <div class="card-body p-0">
+      {% if orders.items %}
+      <div class="table-responsive">
+        <table class="table mb-0 align-middle" style="font-size:.875rem;">
+          <thead>
+            <tr>
+              <th>#</th><th>Customer</th><th>Date</th><th>Total</th>
+              <th>Payment</th><th>Status</th><th>Update Status</th><th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+          {% for order in orders.items %}
+          <tr>
+            <td><strong>#{{ order.id }}</strong></td>
+            <td>
+              <div>{{ order.user.username }}</div>
+              <div style="font-size:.75rem;color:var(--muted);">{{ order.user.email or '' }}</div>
+            </td>
+            <td style="white-space:nowrap;">{{ order.order_date.strftime('%d %b %Y') }}<br><span style="font-size:.75rem;color:var(--muted);">{{ order.order_date.strftime('%H:%M') }}</span></td>
+            <td style="font-weight:700;color:var(--primary);white-space:nowrap;">UGX {{ "{:,}".format(to_ugx(order.total)) }}</td>
+            <td>
+              <div><span class="badge {% if order.payment_status == 'Paid' %}bg-success{% else %}bg-warning text-dark{% endif %}">{{ order.payment_status }}</span></div>
+              <div style="font-size:.75rem;color:var(--muted);">{{ order.payment_method }}</div>
+            </td>
+            <td><span class="badge status-{{ order.status.lower().replace(' ','').replace('for','') }}">{{ order.status }}</span></td>
+            <td>
+              <form action="{{ url_for('update_order_status', order_id=order.id) }}" method="POST" class="d-flex gap-1">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <select class="form-select form-select-sm" name="status" style="min-width:140px;">
+                  {% for s in ['Pending','Processing','Shipped','Out for Delivery','Delivered','Cancelled'] %}
+                  <option value="{{ s }}" {% if order.status == s %}selected{% endif %}>{{ s }}</option>
+                  {% endfor %}
+                </select>
+                <button type="submit" class="btn btn-sm btn-primary"><i class="fas fa-check"></i></button>
+              </form>
+            </td>
+            <td>
+              <button class="btn btn-sm btn-outline-primary me-1" onclick="viewOrder({{ order.id }})" title="View Details"><i class="fas fa-eye"></i></button>
+              <form action="{{ url_for('delete_order', order_id=order.id) }}" method="POST" class="d-inline" onsubmit="return confirm('Delete Order #{{ order.id }}?')">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete"><i class="fas fa-trash"></i></button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="empty-state"><i class="fas fa-shopping-bag"></i><h5 class="syne">No orders found</h5></div>
+      {% endif %}
+    </div>
+    {% if orders.pages > 1 %}
+    <div class="card-body py-2 d-flex justify-content-center">
+      <ul class="pagination pagination-sm mb-0">
+        {% if orders.has_prev %}<li class="page-item"><a class="page-link" href="{{ url_for('admin_orders', page=orders.prev_num, status=current_status) }}">‹</a></li>{% endif %}
+        {% for pg in orders.iter_pages() %}{% if pg %}<li class="page-item {% if pg == orders.page %}active{% endif %}"><a class="page-link" href="{{ url_for('admin_orders', page=pg, status=current_status) }}">{{ pg }}</a></li>{% endif %}{% endfor %}
+        {% if orders.has_next %}<li class="page-item"><a class="page-link" href="{{ url_for('admin_orders', page=orders.next_num, status=current_status) }}">›</a></li>{% endif %}
+      </ul>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- ORDER DETAIL MODAL -->
+<div class="modal fade" id="orderModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header" style="background:var(--dark);color:#fff;">
+        <h5 class="modal-title syne" id="modalTitle">Order Details</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="modalBody">
+        <div class="text-center py-4"><div class="spinner-border text-primary"></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+function viewOrder(id){
+  const modal = new bootstrap.Modal(document.getElementById('orderModal'));
+  document.getElementById('modalBody').innerHTML='<div class="text-center py-4"><div class="spinner-border text-primary"></div></div>';
+  modal.show();
+  fetch(`/admin/order_details/${id}`).then(r=>r.json()).then(d=>{
+    let items='';
+    d.items.forEach(i=>{items+=`<tr><td>${i.name}</td><td>${i.quantity}</td><td>UGX ${i.total}</td></tr>`;});
+    document.getElementById('modalTitle').textContent=`Order #${d.id}`;
+    document.getElementById('modalBody').innerHTML=`
+      <div class="row g-3 mb-3">
+        <div class="col-sm-6"><small class="text-muted d-block">Customer</small><strong>${d.customer}</strong></div>
+        <div class="col-sm-6"><small class="text-muted d-block">Date</small><strong>${d.date}</strong></div>
+        <div class="col-sm-6"><small class="text-muted d-block">Payment</small><strong>${d.payment_method}</strong> <span class="badge ${d.payment_status==='Paid'?'bg-success':'bg-warning text-dark'}">${d.payment_status}</span></div>
+        <div class="col-sm-6"><small class="text-muted d-block">Total</small><strong style="color:var(--primary);">UGX ${d.total_ugx}</strong></div>
+        <div class="col-12"><small class="text-muted d-block">Delivery Address</small><strong>${d.delivery_address}${d.delivery_area?' — '+d.delivery_area:''}${d.delivery_landmark?'<br><small>Near: '+d.delivery_landmark+'</small>':''}</strong>${d.delivery_lat?`<br><a href="https://maps.google.com/?q=${d.delivery_lat},${d.delivery_lng}" target="_blank" class="btn btn-sm btn-outline-primary mt-2"><i class="fas fa-map me-1"></i>View on Map</a>`:''}</div>
+      </div>
+      <hr>
+      <table class="table table-sm"><thead><tr><th>Product</th><th>Qty</th><th>Total</th></tr></thead><tbody>${items}</tbody></table>`;
+  });
+}
+</script>
+{% endblock %}

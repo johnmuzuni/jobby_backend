@@ -1,0 +1,506 @@
+{% extends 'base.html' %}
+{% block title %}Checkout — Jobby Unique Store{% endblock %}
+{% block extra_css %}
+<link rel="preconnect" href="https://server.arcgisonline.com" crossorigin>
+<link rel="dns-prefetch" href="//server.arcgisonline.com">
+<style>
+  #mapPreview { display: none; height: 240px; border-radius: 10px; overflow: hidden;
+                border: 2px solid #1565C0; background: #e8eef4; }
+  #mapPreview .map-fallback { padding: 14px; font-size: .85rem; color: #5f6b76; }
+  #addrResults .list-group-item { font-size: .85rem; }
+  @media (max-width: 576px) { #mapPreview { height: 200px; } }
+</style>
+{% endblock %}
+{% block content %}
+<div class="page-hero"><div class="container"><h1><i class="fas fa-lock me-3"></i>Checkout</h1></div></div>
+<div class="container py-5">
+  <div class="row g-4">
+    <div class="col-lg-7">
+      <form method="POST" id="checkoutForm">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <!-- Delivery Info -->
+        <div class="card mb-4">
+          <div class="card-header"><i class="fas fa-map-marker-alt me-2"></i>Delivery Information</div>
+          <div class="card-body">
+            <div class="mb-3">
+              <label class="form-label">Full Address <span class="text-danger">*</span></label>
+              <input class="form-control" name="delivery_address" required placeholder="e.g. Plot 12, Kampala Road">
+            </div>
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label class="form-label">Area / Zone</label>
+                <input class="form-control" name="delivery_area" placeholder="e.g. Ntinda, Bukoto">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Landmark</label>
+                <input class="form-control" name="delivery_landmark" placeholder="Near what building?">
+              </div>
+            </div>
+            <div class="mt-3">
+              <label class="form-label"><i class="fas fa-location-crosshairs me-2"></i>Pin Your Location (optional)</label>
+              <div class="d-flex flex-wrap gap-2">
+                <button type="button" class="btn btn-outline-primary btn-sm" onclick="getLocation()">
+                  <i class="fas fa-crosshairs me-1"></i> Use My Location
+                </button>
+                <button type="button" class="btn btn-outline-secondary btn-sm" id="useSavedBtn" style="display:none;" onclick="useSavedLocation()">
+                  <i class="fas fa-clock-rotate-left me-1"></i> <span>Use last saved location</span>
+                </button>
+              </div>
+              <div class="input-group input-group-sm mt-2">
+                <span class="input-group-text"><i class="fas fa-search"></i></span>
+                <input class="form-control" id="addrSearch" autocomplete="off"
+                       placeholder="Search a place, e.g. Acacia Mall or Ntinda"
+                       onkeydown="if (event.key === 'Enter') { event.preventDefault(); searchAddress(); }">
+                <button class="btn btn-outline-primary" type="button" onclick="searchAddress()">Find</button>
+              </div>
+              <div id="addrResults" class="list-group mt-1" style="display:none;max-height:220px;overflow:auto;"></div>
+              <div id="gpsStatus" class="mt-2" style="font-size:.875rem;"></div>
+              <div id="gpsAccuracy" class="mt-1" style="display:none;"></div>
+              <div id="mapPreview" class="mt-2"></div>
+              <input type="hidden" name="delivery_lat" id="lat">
+              <input type="hidden" name="delivery_lng" id="lng">
+            </div>
+          </div>
+        </div>
+        <!-- Contact -->
+        <div class="card mb-4">
+          <div class="card-header"><i class="fas fa-phone me-2"></i>Contact</div>
+          <div class="card-body">
+            <label class="form-label">Phone Number for Delivery</label>
+            <div class="input-group">
+              <span class="input-group-text">+256</span>
+              <input class="form-control" name="phone_number" placeholder="701234567" value="{{ current_user.phone or '' }}">
+            </div>
+          </div>
+        </div>
+        <!-- Payment -->
+        <div class="card mb-4">
+          <div class="card-header"><i class="fas fa-credit-card me-2"></i>Payment Method</div>
+          <div class="card-body">
+            <div class="row g-3">
+              <div class="col-md-4">
+                <label class="pay-option" style="display:block;padding:14px;border:2px solid var(--border);border-radius:10px;cursor:pointer;text-align:center;transition:.2s;">
+                  <input type="radio" name="payment_method" value="Cash on Delivery" checked style="display:none;">
+                  <i class="fas fa-money-bill-wave fa-2x mb-2" style="color:#4CAF50;"></i>
+                  <div style="font-weight:600;font-size:.875rem;">Cash on Delivery</div>
+                </label>
+              </div>
+              <div class="col-md-4">
+                <label class="pay-option" style="display:block;padding:14px;border:2px solid var(--border);border-radius:10px;cursor:pointer;text-align:center;transition:.2s;">
+                  <input type="radio" name="payment_method" value="Mobile Money" style="display:none;">
+                  <i class="fas fa-mobile-alt fa-2x mb-2" style="color:#FFB300;"></i>
+                  <div style="font-weight:600;font-size:.875rem;">Mobile Money</div>
+                  <div style="font-size:.7rem;color:var(--muted);">MTN / Airtel</div>
+                </label>
+              </div>
+              <div class="col-md-4">
+                <label class="pay-option" style="display:block;padding:14px;border:2px solid var(--border);border-radius:10px;cursor:pointer;text-align:center;transition:.2s;">
+                  <input type="radio" name="payment_method" value="Card" style="display:none;">
+                  <i class="fas fa-credit-card fa-2x mb-2" style="color:#1565C0;"></i>
+                  <div style="font-weight:600;font-size:.875rem;">Card Payment</div>
+                  <div style="font-size:.7rem;color:var(--muted);">Visa / Mastercard</div>
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary w-100 py-3" style="font-size:1.1rem;"><i class="fas fa-check-circle me-2"></i>Place Order</button>
+      </form>
+    </div>
+    <!-- Order Summary -->
+    <div class="col-lg-5">
+      <div class="card">
+        <div class="card-header">Order Summary</div>
+        <div class="card-body p-0">
+          {% for item in cart_items %}
+          <div class="d-flex align-items-center gap-3 p-3 border-bottom">
+            {% if item.product.images %}<img src="{{ item.product.images[0] }}" style="width:48px;height:48px;object-fit:cover;border-radius:8px;">{% endif %}
+            <div class="flex-fill"><div style="font-size:.875rem;font-weight:600;">{{ item.product.name }}</div><div style="font-size:.75rem;color:var(--muted);">x{{ item.quantity }}</div></div>
+            <div style="font-weight:700;color:var(--primary);font-size:.9rem;">UGX {{ "{:,}".format(to_ugx(item.product.price * item.quantity)) }}</div>
+          </div>
+          {% endfor %}
+          <div class="p-3">
+            <div class="d-flex justify-content-between mb-2"><span>Subtotal</span><span>UGX {{ "{:,}".format(to_ugx(total)) }}</span></div>
+            <div class="d-flex justify-content-between mb-2"><span>Delivery</span><span class="text-success">Free</span></div>
+            <div class="divider"></div>
+            <div class="d-flex justify-content-between"><strong style="font-family:'Syne',sans-serif;">Total</strong><strong style="color:var(--primary);font-family:'Syne',sans-serif;font-size:1.1rem;">UGX {{ "{:,}".format(to_ugx(total)) }}</strong></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet/leaflet.css') }}" />
+<script src="{{ url_for('static', filename='vendor/leaflet/leaflet.js') }}"></script>
+<script>
+/* Checkout location picker: instant map, high-accuracy GPS, address search. */
+var TILE_URL  = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}';
+var TILE_ATTR = 'Tiles &copy; Esri &mdash; Source: Esri, DeLorme, NAVTEQ, USGS, Intermap, iPC, NRCAN, Esri Japan, METI, Esri China (Hong Kong), Esri (Thailand), TomTom';
+var KAMPALA   = [0.3476, 32.5825];
+var SAVED_KEY = 'jobby_checkout_location';
+
+var _map = null, _marker = null, _accCircle = null, _tileRetries = {};
+var _savedLocation = null, _currentAccuracy = 25, _userLocating = false;
+
+function _el(id) { return document.getElementById(id); }
+function _addrInput() { return document.querySelector('input[name="delivery_address"], textarea[name="delivery_address"]'); }
+function _areaInput() { return document.querySelector('input[name="delivery_area"]'); }
+function _setStatus(html) { var el = _el('gpsStatus'); if (el) el.innerHTML = html; }
+function _esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+}
+
+function _isSecureOrigin() {
+    if (window.isSecureContext) return true;
+    var h = location.hostname;
+    return h === 'localhost' || h === '127.0.0.1' || h === '::1';
+}
+
+function _loadSaved() {
+    try {
+        var saved = JSON.parse(localStorage.getItem(SAVED_KEY) || 'null');
+        if (!saved || !isFinite(saved.lat) || !isFinite(saved.lng)) return;
+        if (saved.saved_at && Date.now() - saved.saved_at > 30 * 864e5) return;
+        _savedLocation = saved;
+        var btn = _el('useSavedBtn');
+        if (!btn) return;
+        btn.style.display = '';
+        var label = (saved.label || '').split(',')[0].trim();
+        var span = btn.querySelector('span');
+        if (span) span.textContent = label ? 'Use last saved (' + label + ')' : 'Use last saved location';
+    } catch (e) { /* storage disabled */ }
+}
+
+function _persist(lat, lng, acc) {
+    var addr = _addrInput();
+    try {
+        localStorage.setItem(SAVED_KEY, JSON.stringify({
+            lat: lat, lng: lng, acc: Math.round(acc || 25),
+            label: (addr && addr.value.trim()) || '', saved_at: Date.now()
+        }));
+    } catch (e) { /* storage disabled */ }
+    _loadSaved();
+}
+
+function _initMap() {
+    var el = _el('mapPreview');
+    if (!el) return;
+    if (_map) { _map.invalidateSize(); return; }
+    if (typeof L === 'undefined') {
+        el.innerHTML = '<div class="map-fallback">Map could not load, but you can still type your address above.</div>';
+        el.style.display = 'block';
+        return;
+    }
+    el.style.display = 'block';
+
+    var saved = _savedLocation;
+    _map = L.map(el, { preferCanvas: true, zoomControl: true });
+    _map.setView(saved ? [saved.lat, saved.lng] : KAMPALA, saved ? 16 : 14);
+
+    var layer = L.tileLayer(TILE_URL, {
+        attribution: TILE_ATTR,
+        maxZoom: 19,
+        keepBuffer: 4,
+        updateWhenZooming: false,
+        detectRetina: false
+    }).addTo(_map);
+
+    // Retry failed tiles: this network drops DNS intermittently.
+    layer.on('tileerror', function (e) {
+        var src = e.tile && e.tile.src;
+        if (!src) return;
+        var n = _tileRetries[src] = (_tileRetries[src] || 0) + 1;
+        if (n <= 3) {
+            setTimeout(function () {
+                e.tile.src = src + (src.indexOf('?') === -1 ? '?' : '&') + 'retry=' + n;
+            }, 700 * n);
+        }
+    });
+
+    setTimeout(function () { if (_map) _map.invalidateSize(); }, 200);
+    window.addEventListener('resize', function () { if (_map) _map.invalidateSize(); });
+
+    var statusEl = _el('gpsStatus');
+    if (statusEl && !statusEl.innerHTML.trim()) {
+        _setStatus('<span class="text-muted" style="font-size:.8rem;">Map ready. Tap <strong>Use My Location</strong> for GPS, or search an address.</span>');
+    }
+}
+
+function _ensurePin(lat, lng, acc) {
+    if (!_map) _initMap();
+    if (!_map) return;
+    var radius = Math.max(5, Math.round(acc || 20));
+
+    if (!_marker) {
+        _accCircle = L.circle([lat, lng], {
+            radius: radius, color: '#1565C0', fillColor: '#BBDEFB',
+            fillOpacity: 0.22, weight: 1
+        }).addTo(_map);
+        _marker = L.marker([lat, lng], { draggable: true, autoPan: true }).addTo(_map);
+        _marker.on('dragend', function (e) {
+            var p = e.target.getLatLng();
+            _applyPin(p.lat, p.lng, 15);
+            _reverseGeocode(p.lat, p.lng);
+        });
+    } else {
+        _marker.setLatLng([lat, lng]);
+        _accCircle.setLatLng([lat, lng]).setRadius(radius);
+    }
+    // Zoom out when the fix is coarse, so the pin is not shown with false precision.
+    var zoom = radius > 1000 ? 13 : radius > 300 ? 14 : radius > 120 ? 15 : 17;
+    _map.setView([lat, lng], zoom);
+    setTimeout(function () { if (_map) _map.invalidateSize(); }, 200);
+}
+
+function _accuracyBadge(metres) {
+    var el = _el('gpsAccuracy');
+    if (!el) return;
+    var m = Math.round(metres || 0), bg, border, text, icon, label;
+    if (m <= 30)       { bg = '#E8F5E9'; border = '#A5D6A7'; text = '#2E7D32'; icon = 'check-circle';        label = 'Excellent'; }
+    else if (m <= 120) { bg = '#FFF8E1'; border = '#FFE082'; text = '#F57F17'; icon = 'exclamation-triangle'; label = 'Fair'; }
+    else               { bg = '#FFEBEE'; border = '#EF9A9A'; text = '#C62828'; icon = 'exclamation-circle';   label = 'Network estimate'; }
+
+    el.style.display = 'block';
+    el.innerHTML = '<div class="p-2 rounded" style="background:' + bg + ';border:1px solid ' + border + ';">' +
+        '<i class="fas fa-' + icon + ' me-1" style="color:' + text + ';"></i>' +
+        '<span style="color:' + text + ';font-size:.85rem;"><strong>Accuracy: &plusmn;' + m + 'm (' + label + ')</strong></span>' +
+        (m > 120 ? '<br><span style="font-size:.8rem;color:' + text + ';">Not a GPS fix. Search your address above or drag the pin to your exact spot.</span>' : '') +
+        '</div>';
+}
+
+function _applyPin(lat, lng, acc) {
+    _currentAccuracy = Math.round(acc || 25);
+    var latInput = _el('lat'), lngInput = _el('lng');
+    if (latInput) latInput.value = lat;
+    if (lngInput) lngInput.value = lng;
+    _ensurePin(lat, lng, _currentAccuracy);
+    _accuracyBadge(_currentAccuracy);
+}
+
+function _reverseGeocode(lat, lng) {
+    var addrInput = _addrInput(), areaInput = _areaInput();
+    _setStatus('<span class="text-muted" style="font-size:.8rem;"><i class="fas fa-spinner fa-spin me-1"></i>Looking up address&hellip;</span>');
+
+    fetch('/api/reverse-geocode?lat=' + encodeURIComponent(lat) + '&lng=' + encodeURIComponent(lng),
+          { headers: { 'Accept': 'application/json' } })
+        .then(function (r) { return r.ok ? r.json() : Promise.reject(new Error('lookup failed')); })
+        .then(function (data) {
+            var road = data.road || '', suburb = data.suburb || '', city = data.city || '';
+            var fullAddress = [road, suburb, city].filter(Boolean).join(', ');
+            var area = [city, data.state || '', data.country || ''].filter(Boolean).join(', ');
+
+            if (addrInput && (!addrInput.value.trim() || /^Pinned location/i.test(addrInput.value))) {
+                addrInput.value = fullAddress || data.display_name || '';
+            }
+            if (areaInput && !areaInput.value.trim()) areaInput.value = area;
+
+            _setStatus('<div class="p-2 rounded" style="background:#E8F5E9;border:1px solid #A5D6A7;">' +
+                '<i class="fas fa-check-circle text-success me-1"></i><strong>Location confirmed!</strong>' +
+                '<span style="font-size:.8rem;color:#888;margin-left:6px;">Drag the pin to fine-tune</span><br>' +
+                '<span style="font-size:.85rem;color:#2E7D32;">' + _esc(data.display_name || fullAddress || 'Pinned location') + '</span><br>' +
+                '<span style="font-size:.75rem;color:#888;">' + lat.toFixed(5) + ', ' + lng.toFixed(5) + '</span>' +
+                '</div>');
+            _persist(lat, lng, _currentAccuracy);
+        })
+        .catch(function () {
+            if (addrInput && (!addrInput.value.trim() || /^Pinned location/i.test(addrInput.value))) {
+                addrInput.value = 'Pinned location (' + lat.toFixed(5) + ', ' + lng.toFixed(5) + ')';
+            }
+            _setStatus('<i class="fas fa-check-circle text-success me-1"></i>Location captured. ' +
+                '<span class="text-muted">Address lookup unavailable &mdash; the pin still marks your spot.</span>');
+            _persist(lat, lng, _currentAccuracy);
+        });
+}
+
+function _firstFix(timeoutMs) {
+    return new Promise(function (resolve, reject) {
+        if (!navigator.geolocation) { reject({ code: 0 }); return; }
+        navigator.geolocation.getCurrentPosition(resolve, reject, {
+            enableHighAccuracy: true,
+            maximumAge: 60000,   // accept a recent cached fix so the map appears instantly
+            timeout: timeoutMs
+        });
+    });
+}
+
+function _refineFix(maxMs, targetAccuracy) {
+    return new Promise(function (resolve) {
+        if (!navigator.geolocation || !navigator.geolocation.watchPosition) { resolve(null); return; }
+        var best = null, finished = false, watchId = null, timer = null;
+
+        function finish(pos) {
+            if (finished) return;
+            finished = true;
+            if (watchId !== null && navigator.geolocation.clearWatch) {
+                try { navigator.geolocation.clearWatch(watchId); } catch (e) { /* ignore */ }
+            }
+            if (timer) clearTimeout(timer);
+            resolve(pos || best);
+        }
+        try {
+            watchId = navigator.geolocation.watchPosition(function (pos) {
+                if (!best || (pos.coords.accuracy || 9999) < (best.coords.accuracy || 9999)) best = pos;
+                if ((pos.coords.accuracy || 9999) <= targetAccuracy) finish(pos);
+            }, function () { finish(null); }, {
+                enableHighAccuracy: true,
+                maximumAge: 0,
+                timeout: maxMs
+            });
+        } catch (e) { resolve(null); return; }
+        timer = setTimeout(function () { finish(null); }, maxMs);
+    });
+}
+
+function _usePosition(pos, fillAddress) {
+    var lat = pos.coords.latitude, lng = pos.coords.longitude;
+    var acc = Math.round(pos.coords.accuracy || 0);
+    _applyPin(lat, lng, acc);
+    if (fillAddress) {
+        _reverseGeocode(lat, lng);
+    } else {
+        _setStatus('<i class="fas fa-location-dot text-primary me-1"></i>Showing your current location (&plusmn;' + acc + ' m). ' +
+            'Tap <strong>Use My Location</strong> to look up the address.');
+    }
+    return acc;
+}
+
+function getLocation() {
+    if (!navigator.geolocation) {
+        _setStatus('<i class="fas fa-times-circle text-danger me-1"></i>This browser has no location support. Use the address search above.');
+        return;
+    }
+    if (!_isSecureOrigin()) {
+        _setStatus('<div class="alert alert-warning py-2 mb-0" style="font-size:.85rem;">' +
+            '<i class="fas fa-lock me-1"></i><strong>GPS needs a secure page.</strong> ' +
+            'Open checkout over <strong>https://</strong> (or on the same computer via localhost), ' +
+            'or use the address search above.</div>');
+        return;
+    }
+
+    _userLocating = true;
+    _setStatus('<span class="spinner-border spinner-border-sm me-2"></span>Getting your location&hellip; allow access when prompted.');
+
+    // Show the first fix immediately (this is the fast path that used to work),
+    // then keep listening briefly and move the pin if a sharper fix arrives.
+    _firstFix(8000).then(function (pos) {
+        var acc = _usePosition(pos, true);
+        _refineFix(7000, 12).then(function (better) {
+            if (better && (better.coords.accuracy || 9999) < acc * 0.75) {
+                _usePosition(better, true);
+            }
+        });
+    }).catch(function (err) {
+        var messages = {
+            1: '<i class="fas fa-ban text-danger me-1"></i><strong>Permission denied.</strong> Click the padlock in the address bar, allow Location, then try again.',
+            2: '<i class="fas fa-wifi text-warning me-1"></i>Location unavailable. Turn on GPS/Location, or use the address search above.',
+            3: '<i class="fas fa-clock text-warning me-1"></i>Location timed out. Move near a window or use the address search above.'
+        };
+        var msg = messages[err && err.code] || '<i class="fas fa-times-circle text-danger me-1"></i>Could not get a location. Use the address search above.';
+        if (!_isSecureOrigin()) {
+            msg += '<br><span class="text-muted" style="font-size:.8rem;">Note: browsers only share location on https:// pages or localhost.</span>';
+        }
+        _setStatus(msg);
+    });
+}
+
+function _autoLocate() {
+    if (_userLocating) return;
+    if (!navigator.geolocation || !navigator.permissions || !navigator.permissions.query) return;
+    if (!_isSecureOrigin()) return;
+
+    // Only auto-locate when the customer has already granted permission;
+    // otherwise leave the prompt for the explicit button click.
+    navigator.permissions.query({ name: 'geolocation' }).then(function (perm) {
+        if (perm.state !== 'granted' || _userLocating) return;
+        _firstFix(6000).then(function (pos) {
+            if (_userLocating) return;   // an explicit click takes over
+            _usePosition(pos, false);
+            _refineFix(6000, 12).then(function (better) {
+                if (better && (better.coords.accuracy || 9999) < (pos.coords.accuracy || 9999) * 0.75) {
+                    _usePosition(better, false);
+                }
+            });
+        }).catch(function () { /* auto-locate is best effort */ });
+    }).catch(function () { /* Permissions API unsupported */ });
+}
+
+function useSavedLocation() {
+    if (!_savedLocation) return;
+    var addr = _addrInput();
+    _applyPin(_savedLocation.lat, _savedLocation.lng, _savedLocation.acc || 25);
+    if (addr && !addr.value.trim() && _savedLocation.label) addr.value = _savedLocation.label;
+    _setStatus('<i class="fas fa-clock-rotate-left text-primary me-1"></i>Using your last saved location. Tap <strong>Use My Location</strong> to refresh it.');
+}
+
+function searchAddress() {
+    var input = _el('addrSearch'), box = _el('addrResults');
+    if (!input || !box) return;
+    var q = (input.value || '').trim();
+    if (q.length < 3) {
+        box.style.display = 'block';
+        box.innerHTML = '<div class="list-group-item text-muted">Type at least 3 characters.</div>';
+        return;
+    }
+    var center = _map ? _map.getCenter() : { lat: KAMPALA[0], lng: KAMPALA[1] };
+    box.style.display = 'block';
+    box.innerHTML = '<div class="list-group-item text-muted"><span class="spinner-border spinner-border-sm me-2"></span>Searching&hellip;</div>';
+
+    fetch('/api/geocode?q=' + encodeURIComponent(q) + '&lat=' + center.lat + '&lng=' + center.lng,
+          { headers: { 'Accept': 'application/json' } })
+        .then(function (r) { return r.ok ? r.json() : Promise.reject(new Error('search failed')); })
+        .then(function (data) {
+            var results = data.results || [];
+            box.innerHTML = '';
+            if (!results.length) {
+                box.innerHTML = '<div class="list-group-item text-muted">No matches. Try a nearby landmark.</div>';
+                return;
+            }
+            results.forEach(function (r) {
+                var item = document.createElement('button');
+                item.type = 'button';
+                item.className = 'list-group-item list-group-item-action';
+                item.textContent = r.label || (r.lat + ', ' + r.lng);
+                item.addEventListener('click', function () {
+                    box.style.display = 'none';
+                    _applyPin(r.lat, r.lng, 25);
+                    var addr = _addrInput(), area = _areaInput();
+                    if (addr) addr.value = r.label || '';
+                    if (area) area.value = [r.city, r.state, r.country].filter(Boolean).join(', ');
+                    _setStatus('<i class="fas fa-map-marker-alt text-primary me-1"></i>Pinned: <strong>' + _esc(r.label || '') + '</strong>');
+                    _persist(r.lat, r.lng, 25);
+                });
+                box.appendChild(item);
+            });
+        })
+        .catch(function () {
+            box.innerHTML = '<div class="list-group-item text-danger">Search unavailable &mdash; type the address manually.</div>';
+        });
+}
+
+document.querySelectorAll('.pay-option').forEach(function (lbl) {
+    lbl.addEventListener('click', function () {
+        document.querySelectorAll('.pay-option').forEach(function (l) { l.style.borderColor = 'var(--border)'; });
+        lbl.style.borderColor = 'var(--primary)';
+        lbl.querySelector('input').checked = true;
+    });
+});
+if (document.querySelectorAll('.pay-option')[0]) {
+    document.querySelectorAll('.pay-option')[0].style.borderColor = 'var(--primary)';
+}
+
+_loadSaved();
+function _startMap() {
+    _initMap();
+    _autoLocate();
+}
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function () { setTimeout(_startMap, 200); });
+} else {
+    setTimeout(_startMap, 200);
+}
+</script>
+{% endblock %}
