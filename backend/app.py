@@ -64,8 +64,12 @@ app.config['WTF_CSRF_TIME_LIMIT'] = 7200
 _db_url = os.environ.get('DATABASE_URL') or 'sqlite:///shopease.db'
 if _db_url.startswith('postgres://'):
     _db_url = _db_url.replace('postgres://', 'postgresql://', 1)
+# Render/Supabase provide postgresql:// URLs; force psycopg2 driver to match
+# requirements.txt (psycopg2-binary) and avoid SQLAlchemy selecting psycopg (v3).
+if _db_url.startswith('postgresql://') and '+' not in _db_url.split('://', 1)[0]:
+    _db_url = _db_url.replace('postgresql://', 'postgresql+psycopg2://', 1)
 if 'sslmode' not in _db_url and 'sqlite' not in _db_url:
-    _db_url += '?sslmode=require'
+    _db_url += ('&' if '?' in _db_url else '?') + 'sslmode=require'
 app.config['SQLALCHEMY_DATABASE_URI']      = _db_url
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {
@@ -2838,24 +2842,25 @@ def handle_csrf_error(e):
 
 #  DATABASE INIT & ENTRY POINT
 
-with app.app_context():
-    db.create_all()
-    upgrade_db()
+if os.environ.get('SKIP_DB_INIT') != '1':
+    with app.app_context():
+        db.create_all()
+        upgrade_db()
 
-    if not User.query.filter_by(username='admin').first():
-        db.session.add(User(
-            username      = 'admin',
-            email         = 'muzunijohn2@gmail.com',
-            password      = generate_password_hash('admin123'),
-            is_admin      = True,
-            is_active_acct = True,
-        ))
-        db.session.commit()
-        print("Default admin created — username: admin | password: admin123")
+        if not User.query.filter_by(username='admin').first():
+            db.session.add(User(
+                username      = 'admin',
+                email         = 'muzunijohn2@gmail.com',
+                password      = generate_password_hash('admin123'),
+                is_admin      = True,
+                is_active_acct = True,
+            ))
+            db.session.commit()
+            print("Default admin created — username: admin | password: admin123")
 
-    if not StoreSettings.query.first():
-        db.session.add(StoreSettings())
-        db.session.commit()
+        if not StoreSettings.query.first():
+            db.session.add(StoreSettings())
+            db.session.commit()
 
 if __name__ == '__main__':
     debug_mode = os.environ.get('FLASK_DEBUG', '').lower() in ('1', 'true', 'yes', 'on')
